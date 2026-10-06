@@ -256,8 +256,9 @@ interface CompletionSigner {
   accessToken: string;
 }
 
+export const SIGNING_NOTIFICATION_EMAIL = "help@renosud.com";
+
 type FirmNotificationDependencies = {
-  getRecipient: typeof getGmailProfile;
   send: typeof sendEmail;
   record: (event: Parameters<typeof storage.createAuditEvent>[0]) => Promise<unknown>;
 };
@@ -272,18 +273,15 @@ export async function sendFirmSigningNotification(
   signedBy?: { fullName: string; email: string },
   attachments?: Array<{ filename: string; content: Buffer; mimeType: string }>,
   deps: FirmNotificationDependencies = {
-    getRecipient: getGmailProfile,
     send: sendEmail,
     record: (event) => storage.createAuditEvent(event),
   },
 ): Promise<void> {
   const kind = signedBy ? "Signature confirmation" : "Completion confirmation";
-  let recipient: string | null | undefined;
+  const recipient = SIGNING_NOTIFICATION_EMAIL;
   let delivered = false;
   let failure: string | undefined;
   try {
-    recipient = await deps.getRecipient();
-    if (!recipient) throw new Error("Connected Gmail address could not be resolved");
     const signedCount = signers.filter(s => s.signedAt != null).length;
     await deps.send(
       recipient,

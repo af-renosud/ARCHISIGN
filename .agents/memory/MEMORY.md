@@ -5,3 +5,4 @@
 - [Reminder delivery fencing](reminder-delivery-fencing.md) — signing and reminder delivery use renewable ownership; provider timeout must stay below abandoned-claim recovery.
 - [Placement-review send fencing](placement-review-send-fencing.md) — field edits must lock the envelope and invalidate review atomically before conditional send claims can proceed.
 - [PDF layout verification](pdf-layout-verification.md) — standard-font width estimates can understate rendered width; verify extracted geometry as well as visual output.
+- [Gmail notification permissions](gmail-notification-permissions.md) — sending works while profile lookup returns insufficient scopes; keep office recipients independent of profile access.

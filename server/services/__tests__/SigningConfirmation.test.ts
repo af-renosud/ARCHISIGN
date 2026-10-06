@@ -14,16 +14,12 @@ const signers = [
   { fullName: "Bob", signedAt: null },
 ];
 
-function harness(options: { missingRecipient?: boolean; sendFails?: boolean; profileFails?: boolean } = {}) {
+function harness(options: { sendFails?: boolean } = {}) {
   const messages: unknown[][] = [];
   const events: any[] = [];
   return {
     messages, events,
     deps: {
-      getRecipient: async () => {
-        if (options.profileFails) throw new Error("Profile unavailable");
-        return options.missingRecipient ? null : "office@example.test";
-      },
       send: async (...args: any[]) => {
         if (options.sendFails) throw new Error("Provider unavailable");
         messages.push(args);
@@ -34,12 +30,12 @@ function harness(options: { missingRecipient?: boolean; sendFails?: boolean; pro
   };
 }
 
-test("individual signature sends to the connected Gmail address with progress and escaped details", async () => {
+test("individual signature sends directly to the designated office without Gmail profile access", async () => {
   const h = harness();
   await sendFirmSigningNotification(envelope, signers, "https://example.test", cfg, signer, undefined, h.deps);
   assert.equal(h.messages.length, 1);
   const [recipient, subject, html, thread] = h.messages[0];
-  assert.equal(recipient, "office@example.test");
+  assert.equal(recipient, "help@renosud.com");
   assert.match(String(subject), /Signature received/);
   assert.match(String(html), /Alice &lt;Smith&gt;/);
   assert.match(String(html), /Report &lt;A&gt;/);
@@ -58,6 +54,7 @@ test("last signer gets a signature alert and a distinct final office confirmatio
   await sendFirmSigningNotification(envelope, completed, "https://example.test", cfg, signer, undefined, h.deps);
   await sendFirmSigningNotification(envelope, completed, "https://example.test", cfg, undefined, attachments, h.deps);
   assert.equal(h.messages.length, 2);
+  assert.ok(h.messages.every(message => message[0] === "help@renosud.com"));
   assert.match(String(h.messages[0][2]), /2 of 2 signers/);
   assert.match(String(h.messages[1][1]), /All signatures complete/);
   assert.match(String(h.messages[1][2]), /signed document is attached/);
@@ -72,7 +69,7 @@ test("no attachment claim when signed PDF is unavailable", async () => {
   assert.doesNotMatch(String(h.messages[0][2]), /document is attached/);
 });
 
-for (const options of [{ missingRecipient: true }, { profileFails: true }, { sendFails: true }]) {
+for (const options of [{ sendFails: true }]) {
   test(`mail failure is recorded without rejecting committed signing: ${JSON.stringify(options)}`, async () => {
     const h = harness(options);
     await assert.doesNotReject(sendFirmSigningNotification(envelope, signers, "https://example.test", cfg, signer, undefined, h.deps));
