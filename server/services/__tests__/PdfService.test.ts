@@ -6,6 +6,7 @@ import {
   getPageCount,
   MAX_SIGNATURE_FONT_SIZE,
   SIGNATURE_BLOCK_HEX,
+  renderCertificatePdf,
   stampSignedPdf,
   type EnvelopeCertificateContext,
 } from "../PdfService";
@@ -93,6 +94,74 @@ function makeContext(envelopeId: number): EnvelopeCertificateContext {
     ],
   };
 }
+
+test("certificate wraps long values within columns and margins across pages without losing text", async () => {
+  const ctx = makeContext(61);
+  ctx.subject = "Electronic signature request — " + "A very detailed project description ".repeat(8);
+  ctx.externalRef = "REFERENCE-" + "W".repeat(180);
+  ctx.firmName = "An Architecture Practice With A Very Long Registered Business Name ".repeat(3);
+  ctx.firmEmail = "office." + "longdepartment".repeat(6) + "@example.test";
+  ctx.parentEnvelopeId = 60;
+  ctx.parentDocumentHash = "a".repeat(64);
+  ctx.signers[0].fullName = "Alexandria Catherine Montgomery Worthington ".repeat(4);
+  ctx.signers[0].email = "long.signer.address.".repeat(8) + "@example.test";
+  ctx.signers[0].signerUserAgent = "Mozilla/5.0 " + "LongUnbrokenBrowserToken".repeat(35);
+  ctx.signers[0].adoptionNote = "The signer confirms adoption of this electronic signature. ".repeat(30);
+  ctx.auditEvents = Array.from({ length: 24 }, (_, i) => ({
+    eventType: `Signature confirmation email event ${i} with additional delivery information`,
+    actorEmail: ctx.signers[0].email,
+    timestamp: new Date("2026-05-25T11:54:29Z"),
+  }));
+  const bytes = await renderCertificatePdf(ctx, "b".repeat(64));
+  if (process.env.CERTIFICATE_PREVIEW_PATH) {
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(process.env.CERTIFICATE_PREVIEW_PATH, bytes);
+    const normal = makeContext(61);
+    normal.subject = "Electronic signature request — Devis DM. DIARMID MASSEY";
+    await writeFile(process.env.CERTIFICATE_PREVIEW_PATH.replace(/\.pdf$/, "-normal.pdf"),
+      await renderCertificatePdf(normal, "b".repeat(64)));
+  }
+  const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const document = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
+  assert.ok(document.numPages > 1, "long content continues onto additional pages");
+  let allText = "";
+  const columnText = new Map<number, string>();
+  for (let p = 1; p <= document.numPages; p++) {
+    const page = await document.getPage(p);
+    const items = (await page.getTextContent()).items.filter((item: any) => item.str?.trim());
+    allText += items.map((item: any) => item.str).join("");
+    const body = items.filter((item: any) => item.transform[5] > 50);
+    for (const item of body) {
+      const x = Math.round(item.transform[4]);
+      columnText.set(x, (columnText.get(x) || "") + item.str);
+    }
+    for (const item of items) {
+      const [x, y] = item.transform.slice(4);
+      assert.ok(x >= 49.9 && x + item.width <= 545.38, `page ${p}: text outside horizontal margins: ${item.str}`);
+      assert.ok(y >= 34.9 && y <= 792, `page ${p}: text outside vertical margins`);
+    }
+    for (let i = 0; i < body.length; i++) {
+      for (let j = i + 1; j < body.length; j++) {
+        const a = body[i], b = body[j];
+        if (Math.abs(a.transform[5] - b.transform[5]) < 1) {
+          assert.ok(
+            a.transform[4] + a.width <= b.transform[4] + 0.1 ||
+            b.transform[4] + b.width <= a.transform[4] + 0.1,
+            `page ${p}: overlapping columns: ${a.str} / ${b.str}`,
+          );
+        }
+      }
+    }
+    assert.ok(items.some((item: any) => item.str.includes(`page ${p} of ${document.numPages}`)), "correct page footer");
+  }
+  const compact = (text: string) => text.replace(/\s+/g, "");
+  for (const value of [ctx.externalRef, ctx.signers[0].email, ctx.signers[0].signerUserAgent!, ctx.signers[0].adoptionNote!]) {
+    assert.ok([...columnText.values()].some(text => compact(text).includes(compact(value!))),
+      `long value is preserved, not truncated: ${value!.slice(0, 50)}`);
+  }
+  assert.ok(compact(allText).includes(compact("Any modification to the signed body")));
+  await document.destroy();
+});
 
 test("signature names are capped at 18 pt and reduced to fit their available width", () => {
   const proportionalFont = {
