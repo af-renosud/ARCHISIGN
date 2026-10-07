@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { loadDashboardScroll, saveDashboardScroll } from "@/lib/dashboard-navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -62,9 +63,19 @@ export default function Dashboard() {
     rawStatusParam && (ALL_STATUSES as readonly string[]).includes(rawStatusParam)
       ? (rawStatusParam as StatusKey)
       : null;
-  const [projectSearch, setProjectSearch] = useState("");
-  const [partnerSearch, setPartnerSearch] = useState("");
-  const [generalSearch, setGeneralSearch] = useState("");
+  const params = new URLSearchParams(search);
+  const projectSearch = params.get("project") || "";
+  const partnerSearch = params.get("partner") || "";
+  const generalSearch = params.get("q") || "";
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const restoredUrl = useRef<string | null>(null);
+  const listUrl = search ? `/?${search}` : "/";
+  function setSearchField(key: string, value: string) {
+    const next = new URLSearchParams(search);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    navigate(next.size ? `/?${next}` : "/", { replace: true });
+  }
   // The user's own (persisted) selection. A ?status= link never touches this;
   // it only overrides the *displayed* filter via `selectedStatuses` below, so
   // Back/Forward or removing the param returns to the stored selection intact.
@@ -82,12 +93,21 @@ export default function Dashboard() {
 
   // What the dashboard actually displays — derived synchronously, so the URL
   // and the visible filter can never disagree, even transiently.
-  const selectedStatuses: StatusKey[] = statusParam ? [statusParam] : storedStatuses;
+  const selectedStatuses: StatusKey[] = statusParam ? [statusParam]
+    : params.has("statuses")
+      ? ALL_STATUSES.filter(status => params.get("statuses")!.split(",").includes(status))
+      : storedStatuses;
 
-  // Any filter change made from the dashboard UI takes over from the URL
-  // param: clear it and persist the new selection as the user's own.
-  function setStatusesFromUi(next: StatusKey[]) {
-    if (statusParam) navigate("/", { replace: true });
+  // A dashboard status edit replaces a sidebar shortcut with an explicit
+  // multi-selection, while keeping text searches unless a preset clears them.
+  function setStatusesFromUi(next: StatusKey[], clearSearch = false) {
+    const updated = new URLSearchParams(search);
+    updated.delete("status");
+    updated.set("statuses", next.join(","));
+    if (clearSearch) {
+      ["project", "partner", "q"].forEach(key => updated.delete(key));
+    }
+    navigate(`/?${updated}`, { replace: true });
     setStoredStatuses(next);
   }
 
@@ -106,6 +126,22 @@ export default function Dashboard() {
     queryKey: ["/api/envelopes"],
     refetchInterval: 10000,
   });
+
+  useLayoutEffect(() => {
+    if (isLoading || restoredUrl.current === listUrl) return;
+    if (scrollRef.current) scrollRef.current.scrollTop = loadDashboardScroll(listUrl);
+    restoredUrl.current = listUrl;
+  }, [isLoading, listUrl]);
+
+  function openEnvelope(id: number) {
+    const snapshot = new URLSearchParams(search);
+    if (!statusParam) snapshot.set("statuses", selectedStatuses.join(","));
+    const returnTo = `/?${snapshot}`;
+    saveDashboardScroll(returnTo, scrollRef.current?.scrollTop || 0);
+    // Freeze the exact selection in this history entry for browser Back too.
+    navigate(returnTo, { replace: true });
+    navigate(`/envelopes/${id}?${new URLSearchParams({ returnTo })}`);
+  }
 
   const filtered = envelopes?.filter((env) => {
     const matchesProject =
@@ -142,10 +178,7 @@ export default function Dashboard() {
   };
 
   function applyStatusPreset(preset: StatusKey[]) {
-    setStatusesFromUi(ALL_STATUSES.filter((s) => preset.includes(s)));
-    setProjectSearch("");
-    setPartnerSearch("");
-    setGeneralSearch("");
+    setStatusesFromUi(ALL_STATUSES.filter((s) => preset.includes(s)), true);
   }
 
   function arraysEqualAsSets(a: StatusKey[], b: StatusKey[]) {
@@ -164,7 +197,9 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="p-6 space-y-6 overflow-auto flex-1">
+      <div className="p-6 space-y-6 overflow-auto flex-1" ref={scrollRef}
+        data-testid="dashboard-scroll"
+        onScroll={event => saveDashboardScroll(listUrl, event.currentTarget.scrollTop)}>
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-2xl font-semibold" data-testid="text-dashboard-title">Sign-Off Dashboard</h1>
@@ -220,7 +255,7 @@ export default function Dashboard() {
                 <Input
                   placeholder="Search by project..."
                   value={projectSearch}
-                  onChange={(e) => setProjectSearch(e.target.value)}
+                  onChange={(e) => setSearchField("project", e.target.value)}
                   className="pl-9"
                   data-testid="input-search-project"
                 />
@@ -230,7 +265,7 @@ export default function Dashboard() {
                 <Input
                   placeholder="Search by partner..."
                   value={partnerSearch}
-                  onChange={(e) => setPartnerSearch(e.target.value)}
+                  onChange={(e) => setSearchField("partner", e.target.value)}
                   className="pl-9"
                   data-testid="input-search-partner"
                 />
@@ -240,7 +275,7 @@ export default function Dashboard() {
                 <Input
                   placeholder="General search..."
                   value={generalSearch}
-                  onChange={(e) => setGeneralSearch(e.target.value)}
+                  onChange={(e) => setSearchField("q", e.target.value)}
                   className="pl-9"
                   data-testid="input-search-general"
                 />
@@ -359,7 +394,7 @@ export default function Dashboard() {
                       <TableRow
                         key={env.id}
                         className="cursor-pointer hover-elevate"
-                        onClick={() => navigate(`/envelopes/${env.id}`)}
+                        onClick={() => openEnvelope(env.id)}
                         data-testid={`row-envelope-${env.id}`}
                       >
                         <TableCell>
@@ -393,7 +428,7 @@ export default function Dashboard() {
                           </span>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button size="sm" variant="ghost" data-testid={`button-view-envelope-${env.id}`}>
+                          <Button size="sm" variant="ghost" aria-label={`View ${env.subject}`} data-testid={`button-view-envelope-${env.id}`}>
                             <Eye className="h-4 w-4" />
                           </Button>
                         </TableCell>

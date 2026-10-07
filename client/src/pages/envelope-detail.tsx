@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, useSearch } from "wouter";
+import { dashboardReturnUrl } from "@/lib/dashboard-navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -93,6 +94,14 @@ function CredentialRow({ label, value, signerId, field, onCopy, mono, sensitive 
 export default function EnvelopeDetail() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
+  const returnTo = dashboardReturnUrl(useSearch());
+  const backLabel = returnTo ? "Back to filtered list" : "Back to dashboard";
+  const backButton = (
+    <Button variant="outline" onClick={() => navigate(returnTo || "/")} data-testid="button-back-detail">
+      <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
+      {backLabel}
+    </Button>
+  );
   const { toast } = useToast();
   const [replyMessage, setReplyMessage] = useState("");
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
@@ -247,7 +256,7 @@ export default function EnvelopeDetail() {
       setDeleteDialogOpen(false);
       setDeleteReason("");
       toast({ title: "Envelope deleted", description: "The envelope has been moved to the deleted items." });
-      navigate("/");
+      navigate(returnTo || "/");
     },
     onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -257,6 +266,7 @@ export default function EnvelopeDetail() {
   if (isLoading) {
     return (
       <div className="p-6 space-y-4">
+        {backButton}
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-48 w-full" />
         <Skeleton className="h-32 w-full" />
@@ -269,8 +279,8 @@ export default function EnvelopeDetail() {
       <div className="flex flex-col items-center justify-center h-full py-16">
         <FileText className="h-12 w-12 text-muted-foreground/40 mb-4" />
         <h3 className="font-medium text-muted-foreground">Envelope not found</h3>
-        <Button variant="outline" onClick={() => navigate("/")} className="mt-4" data-testid="button-back-not-found">
-          Back to Dashboard
+        <Button variant="outline" onClick={() => navigate(returnTo || "/")} className="mt-4" data-testid="button-back-not-found">
+          {backLabel}
         </Button>
       </div>
     );
@@ -304,10 +314,8 @@ export default function EnvelopeDetail() {
   return (
     <div className="flex flex-col h-full overflow-auto">
       <div className="p-6 space-y-6">
+        {backButton}
         <div className="flex items-center gap-3 flex-wrap">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/")} data-testid="button-back-detail">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-semibold truncate" data-testid="text-envelope-subject">{envelope.subject}</h1>
