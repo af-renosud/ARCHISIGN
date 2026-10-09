@@ -5,7 +5,7 @@ import { db } from "./db";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { insertRollbackVersionSchema, insertBackupSchema, createEnvelopeRequestSchema, createSignerRequestSchema, createApiEnvelopeRequestSchema, sendEnvelopeRequestSchema, wishlistCreateRequestSchema, wishlistUpdateRequestSchema } from "@shared/schema";
 import { z } from "zod";
-import multer from "multer";
+import { upload } from "./middleware/pdfUpload";
 import path from "path";
 import fs from "fs";
 import fsPromises from "fs/promises";
@@ -30,18 +30,6 @@ import {
   invalidatedPlacementPatch,
   placementReviewBlock,
 } from "./services/PlacementReviewService";
-
-const upload = multer({
-  dest: "uploads/",
-  limits: { fileSize: 50 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype === "application/pdf") {
-      cb(null, true);
-    } else {
-      cb(new Error("Only PDF files are allowed"));
-    }
-  },
-});
 
 // Shared certificate-context builder used by both the completion-stamping
 // path (where the cert is appended to the signed PDF) and the standalone

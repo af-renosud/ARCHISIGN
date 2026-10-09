@@ -6,3 +6,4 @@
 - [Placement-review send fencing](placement-review-send-fencing.md) — field edits must lock the envelope and invalidate review atomically before conditional send claims can proceed.
 - [PDF layout verification](pdf-layout-verification.md) — standard-font width estimates can understate rendered width; verify extracted geometry as well as visual output.
 - [Gmail notification permissions](gmail-notification-permissions.md) — sending works while profile lookup returns insufficient scopes; keep office recipients independent of profile access.
+- [Dependency security toolchain](dependency-security-toolchain.md) — avoid unpatched Tailwind 3 glob dependencies; verify computed styles when preserving legacy utilities.
