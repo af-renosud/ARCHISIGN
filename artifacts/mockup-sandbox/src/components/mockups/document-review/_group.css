@@ -1,0 +1,141 @@
+/* Applicable face from client/index.html:11; signature-only fonts are unused. */
+@import url("https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap");
+
+/* client/src/index.css:40–122, scoped to this extraction. */
+.document-review-extraction {
+  --button-outline: rgba(0,0,0, .10);
+  --badge-outline: rgba(0,0,0, .05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(0,0,0, .03);
+  --elevate-2: rgba(0,0,0, .08);
+  --background: 210 40% 98%;
+  --foreground: 20 14% 4%;
+  --border: 214 32% 91%;
+  --card: 0 0% 100%;
+  --card-foreground: 34 9% 19%;
+  --card-border: 214 32% 91%;
+  --primary: 211 72% 16%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 17% 98%;
+  --secondary-foreground: 34 9% 19%;
+  --muted: 210 17% 96%;
+  --muted-foreground: 228 2% 50%;
+  --accent: 33 37% 62%;
+  --accent-foreground: 20 14% 4%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 214 32% 91%;
+  --ring: 211 72% 16%;
+  --font-sans: Open Sans, sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: Menlo, monospace;
+  --radius: .5rem;
+  --shadow-2xs: 0px 2px 0px 0px hsl(220 13% 91% / 0.05);
+  --shadow-xs: 0px 2px 0px 0px hsl(220 13% 91% / 0.08);
+  --shadow-sm: 0px 2px 0px 0px hsl(220 13% 91% / 0.05), 0px 1px 2px -1px hsl(220 13% 91% / 0.10);
+  --shadow: 0px 2px 0px 0px hsl(220 13% 91% / 0.05), 0px 1px 2px -1px hsl(220 13% 91% / 0.10);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* client/src/index.css:124–200; supports an ancestor or local dark class. */
+.dark .document-review-extraction,
+.document-review-extraction.dark {
+  --button-outline: rgba(255,255,255, .10);
+  --badge-outline: rgba(255,255,255, .05);
+  --opaque-button-border-intensity: 9;
+  --elevate-1: rgba(255,255,255, .04);
+  --elevate-2: rgba(255,255,255, .09);
+  --background: 211 72% 8%;
+  --foreground: 210 40% 96%;
+  --border: 211 40% 18%;
+  --card: 211 55% 11%;
+  --card-foreground: 210 40% 96%;
+  --card-border: 211 40% 16%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 211 40% 16%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 211 40% 15%;
+  --muted-foreground: 228 2% 60%;
+  --accent: 33 37% 50%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 62% 30%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 211 40% 22%;
+  --ring: 217 91% 60%;
+  --shadow-2xs: 0px 2px 0px 0px hsl(217 33% 10% / 0.20);
+  --shadow-xs: 0px 2px 0px 0px hsl(217 33% 10% / 0.25);
+  --shadow-sm: 0px 2px 0px 0px hsl(217 33% 10% / 0.20), 0px 1px 2px -1px hsl(217 33% 10% / 0.30);
+  --shadow: 0px 2px 0px 0px hsl(217 33% 10% / 0.20), 0px 1px 2px -1px hsl(217 33% 10% / 0.30);
+}
+
+/* Tailwind 4 adapters for source tailwind.config.ts's explicit radii,
+   missing border aliases, and source index.css shadow tokens.
+   Selectors stay local instead of changing the sandbox-wide @theme. */
+@layer base {
+  .document-review-extraction * { border-color: hsl(var(--border)); }
+}
+.document-review-extraction .border-card-border { border-color: hsl(var(--card-border)); }
+.document-review-extraction .border-primary-border { border-color: var(--primary-border); }
+.document-review-extraction .border-secondary-border { border-color: var(--secondary-border); }
+.document-review-extraction .border-destructive-border { border-color: var(--destructive-border); }
+.document-review-extraction .border-transparent { border-color: transparent; }
+.document-review-extraction .rounded-sm { border-radius: .1875rem; }
+.document-review-extraction .rounded-md { border-radius: .375rem; }
+.document-review-extraction .rounded-lg { border-radius: .5625rem; }
+.document-review-extraction .rounded-xl { border-radius: .75rem; }
+.document-review-extraction .shadow-xs { --tw-shadow: var(--shadow-xs); box-shadow: var(--tw-shadow); }
+.document-review-extraction .shadow-sm,
+.document-review-extraction [data-state="active"].data-\[state\=active\]\:shadow-sm {
+  --tw-shadow: var(--shadow-sm);
+  box-shadow: var(--tw-shadow);
+}
+.document-review-extraction .active\:shadow-none:active { box-shadow: none; }
+.document-review-extraction button:not(:disabled),
+.document-review-extraction [role="button"]:not(:disabled) { cursor: pointer; }
+.document-review-extraction .focus-visible\:outline-none:focus-visible {
+  outline: 2px solid transparent !important;
+  outline-offset: 2px;
+}
+
+/* Source elevation behavior, client/src/index.css:281–320. */
+.document-review-extraction .hover-elevate:not(.no-default-hover-elevate),
+.document-review-extraction .active-elevate-2:not(.no-default-active-elevate) {
+  position: relative;
+  z-index: 0;
+}
+.document-review-extraction .hover-elevate:not(.no-default-hover-elevate)::after,
+.document-review-extraction .active-elevate-2:not(.no-default-active-elevate)::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0px;
+  border-radius: inherit;
+  z-index: 999;
+}
+.document-review-extraction .hover-elevate:hover:not(.no-default-hover-elevate)::after {
+  background-color: var(--elevate-1);
+}
+.document-review-extraction .active-elevate-2:active:not(.no-default-active-elevate)::after {
+  background-color: var(--elevate-2);
+}
+.document-review-extraction .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
+.document-review-extraction .border.active-elevate-2:not(.no-active-interaction-elevate)::after {
+  inset: -1px;
+}

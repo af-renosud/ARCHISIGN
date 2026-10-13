@@ -1,0 +1,133 @@
+.compact-review {
+  --background: 210 30% 97%;
+  --foreground: 211 47% 18%;
+  --card: 42 30% 99%;
+  --muted-foreground: 211 16% 43%;
+  --border: 211 20% 87%;
+  --primary: 211 72% 16%;
+  min-height: 100dvh;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+.compact-review * { box-sizing: border-box; }
+.compact-review button, .compact-review a, .compact-review select { touch-action: manipulation; }
+.compact-review button:focus-visible, .compact-review a:focus-visible, .compact-review select:focus-visible { outline: 3px solid #b68c54 !important; outline-offset: 3px; }
+.compact-review svg { width: 16px; height: 16px; flex-shrink: 0; }
+.compact-review .cr-brandbar { padding: 19px 36px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid hsl(var(--border)); background: #f9faf9; }
+.compact-review .cr-brand { display: flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 700; letter-spacing: -.7px; }
+.compact-review .cr-mark { width: 30px; height: 30px; border: 2px solid #123454; display: grid; place-items: center; border-radius: 5px; }
+.compact-review .cr-prototype { font-size: 11px; color: #65717d; }
+.compact-review .cr-main { max-width: 1152px; margin: auto; padding: 25px 36px 40px; }
+.compact-review .cr-back { display: inline-flex; align-items: center; gap: 7px; color: #476079; padding: 0; background: none; border: none; font-size: 12px; min-height: 30px; }
+.compact-review .cr-context { font-size: 11px; color: #65717d; margin-left: 12px; }
+.compact-review .cr-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 22px; padding: 16px 0 20px; }
+.compact-review h1 { font-size: 25px; font-weight: 650; letter-spacing: -.65px; line-height: 1.35; margin: 0 0 12px; }
+.compact-review .cr-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: #65717d; font-size: 12px; }
+.compact-review .cr-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; background: #e8f0eb; color: #355e4b; border: 1px solid #cfded4; border-radius: 5px; font-size: 11px; font-weight: 600; }
+.compact-review .cr-workflow { display: flex; gap: 8px; flex-shrink: 0; }
+.compact-review .cr-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid #ced7df; background: #fdfcf9; border-radius: 6px; padding: 10px 13px; color: #24425d; font-size: 12px; font-weight: 600; min-height: 40px; text-decoration: none; }
+.compact-review .cr-button:hover { background: #edf1f4; }
+.compact-review .cr-primary { background: #153a5b; border-color: #153a5b; color: #f8fafb; }
+.compact-review .cr-primary:hover { background: #254b6b; }
+.compact-review .cr-danger { color: #94534f; }
+.compact-review .cr-tabs { background: transparent; border-radius: 0; padding: 0; height: auto; border-bottom: 1px solid #d5dde4; width: 100%; justify-content: flex-start; gap: 24px; }
+.compact-review .cr-tabs [role=tab] { padding: 13px 0; border-radius: 0; border-bottom: 2px solid transparent; color: #667582; background: transparent; box-shadow: none; font-size: 12px; gap: 7px; }
+.compact-review .cr-tabs [role=tab][data-state=active] { color: #173c5d; border-bottom-color: #173c5d; background: transparent; }
+.compact-review .cr-count { font-size: 10px; background: #e7edf1; padding: 1px 5px; border-radius: 4px; }
+.compact-review .cr-overview { margin-top: 24px; }
+.compact-review .cr-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+.compact-review .cr-panel { background: #fdfcf9; border: 1px solid #d5dde4; border-radius: 9px; padding: 21px 24px; }
+.compact-review h2 { font-size: 13px; font-weight: 650; margin: 0 0 18px; }
+.compact-review .cr-info { display: flex; justify-content: space-between; gap: 15px; font-size: 12px; padding: 6px 0; border-top: 1px solid #edf0f1; line-height: 1.6; }
+.compact-review .cr-info span:first-child { color: #6c7882; flex-shrink: 0; }
+.compact-review .cr-info span:last-child { text-align: right; }
+.compact-review .cr-document { display: flex; align-items: center; gap: 24px; margin-top: 20px; padding: 24px; }
+.compact-review .cr-doc-icon { width: 58px; height: 73px; display: grid; place-items: center; background: #edf2f5; border: 1px solid #d2dde4; border-radius: 4px; color: #43647d; flex-shrink: 0; }
+.compact-review .cr-doc-icon svg { width: 27px; height: 27px; }
+.compact-review .cr-doc-body { flex: 1; min-width: 0; }
+.compact-review .cr-doc-body h2 { font-size: 16px; margin: 0 0 7px; }
+.compact-review .cr-small { color: #6c7882; font-size: 11px; line-height: 1.6; }
+.compact-review .cr-doc-actions { display: flex; flex-direction: column; gap: 11px; align-items: flex-end; }
+.compact-review .cr-links { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+.compact-review .cr-links a, .compact-review .cr-link { display: inline-flex; align-items: center; gap: 5px; color: #365a76; background: none; border: none; padding: 0; font-size: 11px; text-decoration: none; min-height: 28px; }
+.compact-review .cr-links a:hover, .compact-review .cr-link:hover { text-decoration: underline; }
+.compact-review .cr-version { display: inline-flex; padding: 3px; background: #edf1f4; border-radius: 6px; margin: 12px 0 4px; }
+.compact-review .cr-version button { border: none; background: transparent; border-radius: 4px; padding: 6px 13px; font-size: 11px; color: #677581; min-height: 30px; }
+.compact-review .cr-version button[aria-pressed=true] { background: #fdfcf9; color: #173c5d; box-shadow: 0 1px 3px #153a5b16; font-weight: 600; }
+.compact-review .cr-certificate { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 15px 20px; border: 1px solid #d5dde4; border-radius: 7px; }
+.compact-review .cr-cert-title { display: flex; align-items: center; gap: 11px; font-size: 12px; font-weight: 600; }
+.compact-review .cr-cert-title svg { color: #927449; }
+.compact-review .cr-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 19px; }
+.compact-review .cr-state { color: #6c7882; font-size: 10px; display: flex; align-items: center; gap: 7px; }
+.compact-review .cr-state select { border: 1px solid #d2dbe2; border-radius: 4px; padding: 5px; background: #f4f7f8; color: #536674; }
+.compact-review .cr-notice { border-left: 3px solid #b08a57; background: #f4eee4; color: #6d5637; padding: 12px 16px; margin-top: 15px; font-size: 12px; }
+.compact-review .cr-tab-panel { margin-top: 24px; }
+.compact-review .cr-list-card { margin-top: 24px; text-align: left; width: 100%; }
+.compact-review .cr-reader { margin: auto; padding: 0; border: 1px solid #bdcad3; border-radius: 12px; width: min(1100px, calc(100vw - 48px)); max-width: none; height: calc(100dvh - 48px); max-height: none; color: #1c3a52; background: #eaf0f3; overflow: hidden; }
+.compact-review .cr-reader::backdrop { background: #102c43a8; }
+.compact-review .cr-reader-layout { height: 100%; display: flex; flex-direction: column; }
+.compact-review .cr-reader-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 24px; background: #fdfcf9; border-bottom: 1px solid #d1dce3; }
+.compact-review .cr-reader-head h2 { margin: 0 0 4px; font-size: 15px; }
+.compact-review .cr-tools { display: flex; justify-content: space-between; gap: 15px; align-items: center; background: #f4f7f8; padding: 9px 24px; border-bottom: 1px solid #d1dce3; flex-wrap: wrap; }
+.compact-review .cr-tools .cr-version { margin: 0; }
+.compact-review .cr-page-tools { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.compact-review .cr-page-tools button { padding: 6px; min-height: 34px; }
+.compact-review button:disabled { opacity: .45; cursor: not-allowed; }
+.compact-review .cr-zoom { padding: 6px; background: #fdfcf9; border: 1px solid #cbd7df; border-radius: 5px; font-size: 12px; }
+.compact-review .cr-paper-area { flex: 1; overflow: auto; padding: 28px; }
+.compact-review .cr-paper { margin: 0 auto; max-width: none; background: #fdfcf9; padding: 46px 56px; min-height: 760px; box-shadow: 0 4px 15px #193b5212; color: #253b4a; }
+.compact-review .cr-paper-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #254864; padding-bottom: 20px; font-size: .72em; letter-spacing: .08em; }
+.compact-review .cr-paper h3 { font-size: 2em; margin: 34px 0 10px; font-weight: 550; font-family: Georgia, serif; }
+.compact-review .cr-paper p { line-height: 1.9; margin: 15px 0; }
+.compact-review .cr-paper h4 { margin: 28px 0 10px; font-size: 1em; font-weight: 700; }
+.compact-review .cr-paper-table { margin-top: 20px; border-top: 1px solid #cfd8dd; }
+.compact-review .cr-paper-table div { padding: 12px 0; display: flex; justify-content: space-between; border-bottom: 1px solid #dce2e6; }
+.compact-review .cr-paper-note { margin-top: 38px; padding-top: 15px; border-top: 1px solid #ccd7df; font-size: .8em; color: #74818a; }
+.compact-review .cr-reader-foot { display: flex; justify-content: space-between; gap: 14px; padding: 8px 24px; border-top: 1px solid #d1dce3; background: #f4f7f8; }
+.compact-review .cr-fallback { padding: 38px; text-align: center; margin: auto; max-width: 540px; }
+.compact-review .cr-fallback h2 { font-size: 20px; margin-bottom: 12px; }
+.compact-review .cr-fallback .cr-links { justify-content: center; margin-top: 15px; }
+.compact-review .cr-skeleton { background: #d9e2e8; height: 14px; border-radius: 3px; margin: 20px 0; width: 80%; }
+.compact-review .cr-skeleton:nth-child(2) { width: 55%; }
+@media (max-width: 767px) {
+  .compact-review .cr-brandbar { padding: 15px 20px; }
+  .compact-review .cr-brand { font-size: 18px; }
+  .compact-review .cr-prototype { font-size: 9px; max-width: 110px; text-align: right; }
+  .compact-review .cr-main { padding: 18px 20px 30px; }
+  .compact-review .cr-context { display: block; margin: 1px 0 0 23px; font-size: 10px; }
+  .compact-review .cr-heading { flex-direction: column; gap: 16px; padding: 18px 0; }
+  .compact-review h1 { font-size: 22px; }
+  .compact-review .cr-workflow { width: 100%; justify-content: space-between; }
+  .compact-review .cr-tabs { gap: 12px; overflow-x: auto; justify-content: flex-start; }
+  .compact-review .cr-tabs [role=tab] { font-size: 10px; flex-shrink: 0; padding: 13px 0; gap: 4px; }
+  .compact-review .cr-tabs [role=tab] svg { display: none; }
+  .compact-review .cr-overview { display: flex; flex-direction: column; gap: 14px; }
+  .compact-review .cr-overview[data-state=inactive] { display: none; }
+  .compact-review .cr-summary { display: contents; }
+  .compact-review .cr-summary .cr-panel:first-child { order: 1; }
+  .compact-review .cr-summary .cr-panel:last-child { order: 3; }
+  .compact-review .cr-overview .cr-document { order: 2; margin-top: 0; }
+  .compact-review .cr-overview .cr-certificate { order: 4; margin-top: 0; }
+  .compact-review .cr-panel { padding: 17px; }
+  .compact-review .cr-info { font-size: 11px; }
+  .compact-review .cr-document { flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+  .compact-review .cr-doc-icon { width: 43px; height: 56px; }
+  .compact-review .cr-doc-body h2 { font-size: 15px; }
+  .compact-review .cr-doc-actions { width: 100%; align-items: stretch; gap: 8px; }
+  .compact-review .cr-doc-actions .cr-links { justify-content: center; }
+  .compact-review .cr-certificate { padding: 14px; flex-wrap: wrap; }
+  .compact-review .cr-footer { align-items: flex-start; flex-direction: column; }
+  .compact-review .cr-reader { width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
+  .compact-review .cr-reader-head { padding: 15px; gap: 12px; }
+  .compact-review .cr-reader-head h2 { font-size: 13px; }
+  .compact-review .cr-reader-head .cr-button { font-size: 0; padding: 10px; }
+  .compact-review .cr-tools { padding: 10px 15px; gap: 8px; }
+  .compact-review .cr-page-tools { gap: 6px; font-size: 11px; }
+  .compact-review .cr-paper-area { padding: 18px 12px; }
+  .compact-review .cr-paper { padding: 30px 24px; min-height: 640px; }
+  .compact-review .cr-paper-top { letter-spacing: 0; }
+  .compact-review .cr-reader-foot { padding: 8px 15px; flex-wrap: wrap; gap: 4px; }
+  .compact-review .cr-fallback { padding: 24px; }
+}
