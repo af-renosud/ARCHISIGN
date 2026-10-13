@@ -2,13 +2,13 @@
 
 ## Scope and approval boundary
 
-These are isolated proposals, not live application changes. The admin envelope pane is the target; the signer flow, signing fields, generated PDFs, certificates, notifications and permissions remain untouched. Integration requires the user's approval of a direction.
+The proposals below were originally isolated from the live application. The user subsequently approved Compact review, which is now integrated into the admin envelope pane. The signer flow, signing fields, generated PDFs, certificates, notifications and permissions remain untouched. The sandbox alternatives remain available as references.
 
 The source baseline is extracted from the real envelope detail component, not a reconstructed screenshot. All prototype documents and people are fictional. The extraction deliberately omits the authenticated application shell and stubs network operations. See the sandbox's `document-review/EXTRACTION.md` for provenance.
 
 ## Research and recommendation
 
-The source currently mounts original and signed PDF iframes, each 500px high. This means more than 1,000px of competing PDF content, in addition to envelope metadata and browser PDF toolbars.
+The previous source mounted original and signed PDF iframes, each 500px high. This meant more than 1,000px of competing PDF content, in addition to envelope metadata and browser PDF toolbars.
 
 The architect reviewed the actual source and recommends compact review with deliberate reading mode. Senior design proposals explore these hypotheses:
 
@@ -51,6 +51,8 @@ If consistent in-app navigation/zoom is required, implement a separate neutral P
 Printing should open the actual selected PDF, never print the envelope web page. Verify Safari/iOS Open, Share/Print and download on real devices before claiming support. Do not rely exclusively on iframe printing or an HTML download attribute.
 
 ## Verification boundary
+
+The approved implementation uses a lazy, single-page PDF.js compatibility reader with a selectable text layer, real page counts, page/zoom controls, and resource cleanup. It is independent of the signer-specific viewer. Browser tests use actual generated PDF bytes with mocked envelope API data, not live customer documents. They cover filtered return navigation, signed/original switching, downloads, focus restoration, landscape/mobile layouts, missing documents and failed-load recovery. Auth remains in place; signed-in live-account UI and physical iOS printing were not verified.
 
 Prototype checks cover renderability, responsive layout and simulated interactions using demo data. They do not verify authenticated production behavior, real signed PDFs, certificate validity or native iOS printing. Those are implementation acceptance checks after design approval.
 

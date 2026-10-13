@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, useLocation, useSearch } from "wouter";
 import { dashboardReturnUrl } from "@/lib/dashboard-navigation";
+import { DocumentReview } from "@/components/document-review";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +105,7 @@ export default function EnvelopeDetail() {
   );
   const { toast } = useToast();
   const [replyMessage, setReplyMessage] = useState("");
+  const [activeTab, setActiveTab] = useState("overview");
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [sendMessage, setSendMessage] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -493,8 +495,8 @@ export default function EnvelopeDetail() {
           </Card>
         )}
 
-        <Tabs defaultValue="overview" className="w-full">
-          <TabsList data-testid="tabs-envelope-detail">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full min-w-0">
+          <TabsList className="envelope-review-tabs" data-testid="tabs-envelope-detail">
             <TabsTrigger value="overview" data-testid="tab-overview">
               <FileText className="h-3.5 w-3.5 mr-1.5" />
               Overview
@@ -572,56 +574,19 @@ export default function EnvelopeDetail() {
                 </CardContent>
               </Card>
             </div>
-            {envelope.originalPdfUrl && (
-              <Card>
-                <CardContent className="p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <FileText className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm font-medium">Original PDF</span>
-                    </div>
-                    <a href={envelope.originalPdfUrl} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm" data-testid="button-view-original-pdf">
-                        <ExternalLink className="h-3 w-3 mr-1.5" />
-                        Open in New Tab
-                      </Button>
-                    </a>
-                  </div>
-                  <iframe
-                    src={envelope.originalPdfUrl}
-                    className="w-full border rounded-md"
-                    style={{ height: "500px" }}
-                    title="Document preview"
-                    data-testid="pdf-preview"
-                  />
-                </CardContent>
-              </Card>
-            )}
-            {envelope.signedPdfUrl && (
-              <Card>
-                <CardContent className="p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-                      <span className="text-sm font-medium">Signed PDF</span>
-                    </div>
-                    <a href={envelope.signedPdfUrl} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm" data-testid="button-view-signed-pdf">
-                        <ExternalLink className="h-3 w-3 mr-1.5" />
-                        Open in New Tab
-                      </Button>
-                    </a>
-                  </div>
-                  <iframe
-                    src={envelope.signedPdfUrl}
-                    className="w-full border rounded-md"
-                    style={{ height: "500px" }}
-                    title="Signed document preview"
-                    data-testid="signed-pdf-preview"
-                  />
-                </CardContent>
-              </Card>
-            )}
+            <DocumentReview
+              key={envelope.id}
+              envelopeId={envelope.id}
+              subject={envelope.subject}
+              reference={envelope.externalRef}
+              totalPages={envelope.totalPages}
+              originalUrl={envelope.originalPdfUrl}
+              signedUrl={envelope.signedPdfUrl}
+              onCertificate={() => {
+                setActiveTab("certificate");
+                requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-testid="tab-certificate"]')?.focus());
+              }}
+            />
           </TabsContent>
 
           <TabsContent value="signers" className="mt-4 space-y-3">
