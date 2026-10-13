@@ -63,10 +63,38 @@ test("selector parsing handles a large flat selector without quadratic work", ()
   `);
 });
 
-test("the resolved dependency graph contains no unpatched braces package", () => {
-  const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
-  assert.equal(
-    Object.keys(lock.packages).some((name) => /(^|\/)node_modules\/braces$/.test(name)),
-    false,
-  );
+test("application and preview dependency graphs exclude all five vulnerable release ranges", () => {
+  const minimumVersions: Record<string, number[]> = {
+    "pdfjs-dist": [6, 2, 108],
+    "uuid": [11, 1, 1],
+    "esbuild": [0, 25, 0],
+    "postcss-selector-parser": [7, 1, 6],
+  };
+  for (const file of ["package-lock.json", "artifacts/mockup-sandbox/package-lock.json"]) {
+    const lock = JSON.parse(readFileSync(file, "utf8"));
+    for (const [name, pkg] of Object.entries(lock.packages) as [string, { version: string }][]) {
+      const packageName = name.split("node_modules/").at(-1)!;
+      assert.notEqual(packageName, "braces", `${file}: braces has no patched release`);
+      const minimum = minimumVersions[packageName];
+      if (!minimum) continue;
+      const version = pkg.version.split(".").map(Number);
+      const comparison = version.findIndex((value, index) => value !== minimum[index]);
+      assert.ok(
+        /^\d+\.\d+\.\d+$/.test(pkg.version) &&
+          (comparison === -1 || version[comparison] > minimum[comparison]),
+        `${file}: ${name}@${pkg.version} must be >= ${minimum.join(".")}`,
+      );
+    }
+  }
+});
+
+test("UUID name-based and reordered UUIDs reject undersized or out-of-range buffers", () => {
+  const { v3, v5, v6 } = require("uuid");
+  const namespace = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
+  for (const [buffer, offset] of [[new Uint8Array(8), 4], [new Uint8Array(16), -1], [new Uint8Array(16), 1]] as const) {
+    for (const fn of [v3, v5]) {
+      assert.throws(() => fn("test", namespace, buffer, offset), RangeError);
+    }
+    assert.throws(() => v6({}, buffer, offset), RangeError);
+  }
 });

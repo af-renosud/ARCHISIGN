@@ -304,11 +304,11 @@ async function resolveTextPlacements(
   if (wanted.length === 0) return results;
 
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const doc = await pdfjs.getDocument({
+  const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(pdfBuffer),
-    isEvalSupported: false,
     useSystemFonts: true,
-  }).promise;
+  });
+  const doc = await loadingTask.promise;
 
   try {
     for (let pageNo = 1; pageNo <= doc.numPages; pageNo++) {
@@ -394,7 +394,7 @@ async function resolveTextPlacements(
       page.cleanup();
     }
   } finally {
-    await doc.destroy();
+    await loadingTask.destroy();
   }
 
   return results;

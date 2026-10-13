@@ -28,7 +28,6 @@ async function extractAllText(buf: Uint8Array | Buffer): Promise<string> {
   const loadingTask = pdfjs.getDocument({
     data: buf instanceof Uint8Array ? new Uint8Array(buf) : new Uint8Array(buf),
     disableWorker: true,
-    isEvalSupported: false,
     useSystemFonts: false,
     standardFontDataUrl: undefined,
   });
@@ -122,7 +121,8 @@ test("certificate wraps long values within columns and margins across pages with
       await renderCertificatePdf(normal, "b".repeat(64)));
   }
   const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const document = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
+  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(bytes) });
+  const document = await loadingTask.promise;
   assert.ok(document.numPages > 1, "long content continues onto additional pages");
   let allText = "";
   const columnText = new Map<number, string>();
@@ -160,7 +160,7 @@ test("certificate wraps long values within columns and margins across pages with
       `long value is preserved, not truncated: ${value!.slice(0, 50)}`);
   }
   assert.ok(compact(allText).includes(compact("Any modification to the signed body")));
-  await document.destroy();
+  await loadingTask.destroy();
 });
 
 test("signature names are capped at 18 pt and reduced to fit their available width", () => {

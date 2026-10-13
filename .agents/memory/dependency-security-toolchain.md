@@ -14,3 +14,9 @@ Tailwind 4 merges custom utilities with built-ins instead of reliably replacing 
 **Why:** Removing the transparent outline also removes the focus indication in forced-colors mode; a passing CSS build does not detect this.
 
 **How to apply:** Verify computed browser styles, including focus variants, after changing compatibility utilities; do not rely solely on generated stylesheet text.
+
+Keep one authoritative npm lockfile per independently installed app; do not retain stale lockfiles from an unused package manager.
+
+**Why:** Dependency audits scan committed lockfiles, not just installed packages. A stale alternate lockfile can report vulnerabilities already fixed in the active dependency graph, while companion apps can independently retain real vulnerable dependencies.
+
+**How to apply:** Audit every app's own lockfile and installed graph. Remove obsolete alternate-manager lockfiles only after confirming the project does not use that manager. Include companion preview tooling when checking for unpatched `braces`.

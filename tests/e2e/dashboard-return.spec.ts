@@ -122,15 +122,23 @@ test("direct and unsafe return links use the dashboard fallback; missing entries
 });
 
 test("compact reader loads on demand, renders real pages, preserves focus and fits mobile landscape PDFs", async ({ page, context }) => {
-  const pdf = await PDFDocument.create();
-  pdf.addPage([595, 842]).drawText("Signed approval: page one", { x: 40, y: 750 });
-  pdf.addPage([842, 595]).drawText("Landscape plan: page two", { x: 40, y: 500 });
-  pdf.addPage().drawText("Completion certificate: page three", { x: 40, y: 700 });
-  const body = Buffer.from(await pdf.save());
+  const signedPdf = await PDFDocument.create();
+  signedPdf.addPage([595, 842]).drawText("Signed approval: page one", { x: 40, y: 750 });
+  signedPdf.addPage([842, 595]).drawText("Landscape plan: page two", { x: 40, y: 500 });
+  signedPdf.addPage().drawText("Completion certificate: page three", { x: 40, y: 700 });
+  const signedBody = Buffer.from(await signedPdf.save());
+  const originalPdf = await PDFDocument.create();
+  originalPdf.addPage([595, 842]).drawText("Original approval: page one", { x: 40, y: 750 });
+  originalPdf.addPage([842, 595]).drawText("Original landscape plan: page two", { x: 40, y: 500 });
+  originalPdf.addPage().drawText("Original attachment: page three", { x: 40, y: 700 });
+  const originalBody = Buffer.from(await originalPdf.save());
   const requests: string[] = [];
   await context.route("**/*-reader.pdf", async route => {
     requests.push(route.request().url());
-    await route.fulfill({ contentType: "application/pdf", body });
+    await route.fulfill({
+      contentType: "application/pdf",
+      body: route.request().url().endsWith("/signed-reader.pdf") ? signedBody : originalBody,
+    });
   });
   await context.route("**/api/envelopes/1", route => route.fulfill({ json: {
     ...envelopes[0], totalPages: 2, signedPdfUrl: "/signed-reader.pdf", originalPdfUrl: "/original-reader.pdf",
@@ -159,6 +167,7 @@ test("compact reader loads on demand, renders real pages, preserves focus and fi
   await expect(reader.getByLabel("Reader zoom")).toHaveValue("150");
   await reader.getByRole("button", { name: "Original", exact: true }).click();
   await expect(reader.getByText("Page 1 of 3", { exact: true })).toBeVisible();
+  await expect(reader.locator(".dr-text-layer")).toContainText("Original approval: page one");
   await expect(reader.locator(".dr-paper")).toHaveAttribute("aria-busy", "false");
   expect(requests.some(url => url.endsWith("/original-reader.pdf"))).toBe(true);
   const download = page.waitForEvent("download");

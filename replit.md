@@ -8,11 +8,11 @@ Companion specs (authoritative — do not restate here):
 - `docs/INTER_APP_CONTRACT_v1.0.md` — frozen Inter-App Wire Contract (v1.0 + revs); contract is law for `/api/v1/*`
 
 ## Stack
-- **Runtime**: Node 20, PostgreSQL 16 (Replit-hosted)
+- **Runtime**: Node 22 (>=22.13 required by patched PDF.js), PostgreSQL 16 (Replit-hosted)
 - **Frontend**: React 18 + Vite 7 + Tailwind 3 + Shadcn (Radix) + wouter + TanStack Query 5 + react-hook-form + zod
 - **Backend**: Express 5 + TypeScript (tsx in dev, esbuild bundle to `dist/index.cjs` in prod)
 - **DB**: Drizzle ORM 0.39 over `pg` (no Neon HTTP driver — direct Postgres)
-- **PDF**: `pdf-lib` + `@pdf-lib/fontkit` (server stamp); `pdfjs-dist` 5 (client canvas render)
+- **PDF**: `pdf-lib` + `@pdf-lib/fontkit` (server stamp); `pdfjs-dist` 6 (client canvas render)
 - **File Storage**: Replit Object Storage (GCS-backed) via `@google-cloud/storage`; client uploads via Uppy
 - **Email**: Gmail API (`googleapis`, lazy-loaded) through Replit Google Mail connector
 - **Auth**: Google Workspace OAuth 2.0 (`openid-client` + `passport`, lazy OIDC discovery) for admin; token + OTP for external signers
