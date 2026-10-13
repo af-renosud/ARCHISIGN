@@ -370,7 +370,8 @@ export async function sendCompletionNotifications(
         signedPdfAttachment ? [signedPdfAttachment] : undefined,
       );
     } catch (err) {
-      console.error(`Failed to send signed notification to ${s.email}:`, err);
+      // Provider errors can contain recipient addresses; log only the internal ID.
+      console.error(`Failed to send signed notification for envelope ${envelope.id}`);
     }
   }
 

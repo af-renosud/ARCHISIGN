@@ -678,7 +678,8 @@ export async function registerRoutes(
       try {
         await sendReplyNotification(signer, envelope, message, baseUrl, emailCfg);
       } catch (err) {
-        console.error(`Failed to send reply to ${signer.email}:`, err);
+        // Provider errors can contain recipient addresses; log only the internal ID.
+        console.error(`Failed to send reply for signer ${signer.id}`);
       }
     }
 

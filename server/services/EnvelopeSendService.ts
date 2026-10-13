@@ -160,7 +160,8 @@ export async function sendEnvelopeForSigning(
         }
       }
     } catch (err: any) {
-      console.error(`Failed to send email to ${signer.email}:`, err);
+      // Provider errors can contain recipient addresses; keep them out of stdout/stderr.
+      console.error(`Failed to send email for signer ${signer.id}`);
       emailResults.push({
         email: signer.email,
         success: false,

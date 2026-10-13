@@ -164,7 +164,8 @@ export function buildResendHandler(
           success: true,
         };
       } catch (err: any) {
-        console.error(`Failed to resend email to ${claimedSigner.email}:`, err);
+        // Provider errors can contain recipient addresses; log only the internal ID.
+        console.error(`Failed to resend email for signer ${claimedSigner.id}`);
         result = {
           signerId: claimedSigner.id,
           fullName: claimedSigner.fullName,

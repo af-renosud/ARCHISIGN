@@ -241,8 +241,7 @@ export function buildGoogleVerify(
             ? "hd_mismatch"
             : "email_domain_mismatch";
         console.warn(
-          `[AUTH] Google sign-in rejected for ${projected.email ?? "unknown"} ` +
-            `(reason=${reason}, hd=${projected.hd ?? "none"}, verified=${projected.email_verified})`,
+          `[AUTH] Google sign-in rejected (reason=${reason})`,
         );
         return verified(null, false, {
           message: reason,

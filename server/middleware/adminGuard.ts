@@ -51,7 +51,7 @@ export function buildAdminGuard(
 
       const deny = (reason: "domain_mismatch" | "email_not_in_allowlist") => {
         console.warn(
-          `[AUTH] Unauthorized admin access attempt by ${userEmail || "unknown"} on ${req.method} ${req.path} (${reason})`,
+          `[AUTH] Unauthorized admin access attempt (reason=${reason})`,
         );
         deps
           .createAuditEvent({
