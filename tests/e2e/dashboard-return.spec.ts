@@ -147,6 +147,7 @@ test("compact reader loads on demand, renders real pages, preserves focus and fi
   page.on("pageerror", error => runtimeErrors.push(error.message));
   await page.goto("/envelopes/1?returnTo=%2F%3Fpartner%3DLivermore%26status%3Dsigned");
   await expect(page.getByTestId("button-read-document")).toHaveText("Read signed document");
+  await expect(page.getByTestId("summary-envelope-id")).toHaveText("Envelope ID#1");
   expect(requests).toEqual([]);
   await expect(page.locator('iframe[title*="preview"]')).toHaveCount(0);
   await page.screenshot({ path: "/tmp/compact-document-desktop.png" });

@@ -528,6 +528,9 @@ export default function EnvelopeDetail() {
                 <CardContent className="p-5 space-y-3">
                   <h3 className="font-medium text-sm">Document Info</h3>
                   <Separator />
+                  <div data-testid="summary-envelope-id">
+                    <InfoRow label="Envelope ID" value={`#${envelope.id}`} />
+                  </div>
                   <InfoRow label="Subject" value={envelope.subject} />
                   <InfoRow label="Reference" value={envelope.externalRef || "—"} />
                   <InfoRow label="Total Pages" value={String(envelope.totalPages)} />
