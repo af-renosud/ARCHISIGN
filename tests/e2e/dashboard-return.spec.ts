@@ -220,6 +220,7 @@ test("reader reports load failures, retries, and handles original-only and missi
   await expect(reader.getByRole("status")).toBeVisible();
   release();
   await expect(reader.getByRole("alert")).toContainText("Document preview unavailable");
+  await expect(reader.getByRole("alert")).toContainText("HTTP 503");
   await expect(reader.getByTestId("button-view-original-pdf")).toBeVisible();
   failed = false;
   await reader.getByRole("button", { name: "Retry preview", exact: true }).click();
@@ -230,4 +231,27 @@ test("reader reports load failures, retries, and handles original-only and missi
   await expect(page.getByTestId("document-review-card")).toContainText("No document available");
   await expect(page.getByTestId("button-read-document")).toHaveCount(0);
   await expect(page.getByTestId("button-back-detail")).toBeVisible();
+});
+
+test("reader explains denied access, missing files and non-PDF responses instead of hiding the cause", async ({ page, context }) => {
+  let status = 401;
+  await context.route("**/fixture.pdf", route => route.fulfill({
+    status, contentType: "text/html", body: "<html>Not a PDF</html>",
+  }));
+  await page.goto("/envelopes/1");
+  await page.getByTestId("button-read-document").click();
+  const reader = page.getByTestId("document-reader");
+  await expect(reader.getByRole("alert")).toContainText("session has expired or access was denied");
+  for (const [code, message] of [
+    [404, "PDF file could not be found"],
+    [200, "server returned something other than a PDF"],
+  ] as const) {
+    status = code;
+    await reader.getByRole("button", { name: "Retry preview", exact: true }).click();
+    await expect(reader.getByRole("alert")).toContainText(message);
+    await expect(reader.getByTestId("button-view-signed-pdf")).toBeVisible();
+  }
+  await page.screenshot({ path: "/tmp/pdf-reader-specific-error.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("button-read-document")).toBeFocused();
 });
