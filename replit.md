@@ -40,6 +40,19 @@ Workflow `Start application` runs `npm run dev`. `.replit` configures deployment
 - `scripts/post-merge.sh` installs dependencies, pushes the schema, then runs Node tests. It does **not** run TypeScript or Playwright checks.
 - The configured deployment build does **not** run the test suites automatically. Post-merge checks are not a pre-deployment test gate.
 
+### Pre-deployment audit chat commands
+The three audit prompts live in `client/src/pages/pre-deployment.tsx` (Settings → Pre-Deployment Checks). When the user types one of these commands in the Agent chat, read the matching constant from that file and execute it as the full instruction (do not paraphrase from memory; the file is the source of truth):
+
+| Chat command | Prompt executed |
+|--------------|-----------------|
+| `run database audit` | `DATABASE_AUDIT_PROMPT` |
+| `run application audit` | `APPLICATION_AUDIT_PROMPT` |
+| `run data persistence audit` | `DATA_PERSISTENCE_AUDIT_PROMPT` |
+| `run pre-deployment audits` | All three, in that order, then one combined GO / NO-GO summary |
+| `update audit prompts` | `REGEN_INSTRUCTION` — rewrite the three prompts (and the card summaries) to match the current code |
+
+Audits are read-only against production; ask before any destructive or schema-changing action.
+
 ### Design preview artifact
 - `artifacts/mockup-sandbox/` is the separate **Document view design proposals** artifact, with its own dependencies and managed workflow `artifacts/mockup-sandbox: Component Preview Server`.
 - Its preview is `/__mockup/` on local port 23636. Mockups use demo data and are not the production application.

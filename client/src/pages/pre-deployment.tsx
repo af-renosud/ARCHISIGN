@@ -220,11 +220,13 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 
 const REGEN_INSTRUCTION = `## ARCHISIGN — Update Pre-Deployment Audit Prompts
 
-Analyse the current state of the Archisign application (database schema in shared/schema.ts, API routes in server/routes.ts, storage layer in server/storage.ts, Gmail integration in server/gmail.ts, frontend pages, and file storage in uploads/).
+Analyse the current state of the Archisign application: database schema (shared/schema.ts, shared/models/auth.ts), routes (server/routes.ts, server/routes/*.ts, server/services/GoogleAuthService.ts), services and storage layer (server/services/*, server/storage.ts), integrations (Gmail connector, Replit Object Storage, webhooks, /api/v1 partner API), frontend pages (client/src/App.tsx), and replit.md.
 
-Regenerate all three pre-deployment audit prompts (Database Audit, Application Audit, Data Persistence Audit) to reflect the current state of the application. Update the prompts in client/src/pages/pre-deployment.tsx to match any new tables, columns, API endpoints, integrations, or workflows that have been added or modified since the prompts were last written.
+Regenerate all three pre-deployment audit prompts (DATABASE_AUDIT_PROMPT, APPLICATION_AUDIT_PROMPT, DATA_PERSISTENCE_AUDIT_PROMPT) in client/src/pages/pre-deployment.tsx so they match any tables, columns, enums, endpoints, integrations or workflows added, changed or removed since they were last written. Update the short card summaries on the same page to match.
 
-Ensure each prompt is comprehensive and specific to Archisign's current architecture.`;
+Avoid hard-coded counts that go stale; tell the auditor to enumerate details from the code. Keep the chat command table in replit.md ("Pre-deployment audit chat commands") in sync if prompt names change.
+
+Shortcut: type "update audit prompts" in the Agent chat.`;
 
 export default function PreDeployment() {
   const [regenCopied, setRegenCopied] = useState(false);
@@ -284,6 +286,14 @@ export default function PreDeployment() {
           <CardContent className="p-4">
             <p className="text-sm">
               <strong>Workflow:</strong> Copiez chaque prompt dans le chat Replit Agent avant d&eacute;ploiement. Les <strong>trois audits</strong> doivent passer (GO) avant de cliquer sur &quot;Publish&quot;.
+            </p>
+            <p className="text-sm mt-2" data-testid="text-chat-commands">
+              <strong>Raccourcis chat Agent:</strong>{" "}
+              <code className="px-1 rounded bg-muted text-xs font-mono">run database audit</code>,{" "}
+              <code className="px-1 rounded bg-muted text-xs font-mono">run application audit</code>,{" "}
+              <code className="px-1 rounded bg-muted text-xs font-mono">run data persistence audit</code>,{" "}
+              <code className="px-1 rounded bg-muted text-xs font-mono">run pre-deployment audits</code> (les trois),{" "}
+              <code className="px-1 rounded bg-muted text-xs font-mono">update audit prompts</code>
             </p>
           </CardContent>
         </Card>
