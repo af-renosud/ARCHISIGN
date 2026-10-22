@@ -53,6 +53,9 @@ function loadStoredStatuses(): StatusKey[] {
   }
 }
 
+const DENSE_HEAD = "h-8 px-3 text-xs";
+const DENSE_CELL = "px-3 py-1.5";
+
 export default function Dashboard() {
   const [, navigate] = useLocation();
   const search = useSearch();
@@ -248,25 +251,25 @@ export default function Dashboard() {
         </div>
 
         <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3 flex-wrap">
+          <CardContent className="p-3">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="relative flex-1 min-w-[160px]">
                 <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by project..."
+                  placeholder="Search by title or reference..."
                   value={projectSearch}
                   onChange={(e) => setSearchField("project", e.target.value)}
-                  className="pl-9"
+                  className="h-9 pl-9"
                   data-testid="input-search-project"
                 />
               </div>
               <div className="relative flex-1 min-w-[160px]">
                 <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by partner..."
+                  placeholder="Search by signer..."
                   value={partnerSearch}
                   onChange={(e) => setSearchField("partner", e.target.value)}
-                  className="pl-9"
+                  className="h-9 pl-9"
                   data-testid="input-search-partner"
                 />
               </div>
@@ -276,7 +279,7 @@ export default function Dashboard() {
                   placeholder="General search..."
                   value={generalSearch}
                   onChange={(e) => setSearchField("q", e.target.value)}
-                  className="pl-9"
+                  className="h-9 pl-9"
                   data-testid="input-search-general"
                 />
               </div>
@@ -284,7 +287,7 @@ export default function Dashboard() {
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
-                    className="w-[200px] justify-between font-normal"
+                    className="h-9 w-[200px] justify-between font-normal"
                     data-testid="button-status-filter"
                   >
                     <span className="flex items-center gap-2 truncate">
@@ -375,15 +378,15 @@ export default function Dashboard() {
                 </Button>
               </div>
             ) : (
-              <Table>
+              <Table className="text-[13px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Signer(s)</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Created</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className={DENSE_HEAD}>Subject</TableHead>
+                    <TableHead className={DENSE_HEAD}>Reference</TableHead>
+                    <TableHead className={DENSE_HEAD}>Signer(s)</TableHead>
+                    <TableHead className={DENSE_HEAD}>Status</TableHead>
+                    <TableHead className={DENSE_HEAD}>Created</TableHead>
+                    <TableHead className={`${DENSE_HEAD} text-right`}>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -397,38 +400,44 @@ export default function Dashboard() {
                         onClick={() => openEnvelope(env.id)}
                         data-testid={`row-envelope-${env.id}`}
                       >
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                            <span className="font-medium">{env.subject}</span>
+                        <TableCell className={DENSE_CELL}>
+                          <div className="flex max-w-[420px] items-center gap-2" title={env.subject}>
+                            <FileText className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                            <span className="truncate font-medium">{env.subject}</span>
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <span className="text-muted-foreground text-sm">{env.externalRef || "—"}</span>
+                        <TableCell className={DENSE_CELL}>
+                          <span
+                            className="block max-w-[180px] truncate text-muted-foreground"
+                            title={env.externalRef || undefined}
+                          >
+                            {env.externalRef || "—"}
+                          </span>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            {env.signers?.slice(0, 2).map((s) => (
-                              <span key={s.id} className="text-sm">{s.fullName}</span>
-                            ))}
-                            {(env.signers?.length || 0) > 2 && (
-                              <span className="text-xs text-muted-foreground">+{env.signers!.length - 2} more</span>
+                        <TableCell className={DENSE_CELL}>
+                          <span
+                            className="block max-w-[220px] truncate"
+                            title={env.signers?.map((s) => s.fullName).join(", ")}
+                          >
+                            {env.signers?.[0]?.fullName ?? "—"}
+                            {(env.signers?.length || 0) > 1 && (
+                              <span className="ml-1 text-xs text-muted-foreground">+{env.signers!.length - 1} more</span>
                             )}
-                          </div>
+                          </span>
                         </TableCell>
-                        <TableCell>
-                          <Badge variant={config.variant} data-testid={`badge-envelope-status-${env.id}`}>
+                        <TableCell className={DENSE_CELL}>
+                          <Badge variant={config.variant} className="whitespace-nowrap px-2 py-0 text-[11px] leading-5" data-testid={`badge-envelope-status-${env.id}`}>
                             <StatusIcon className="h-3 w-3 mr-1" />
                             {config.label}
                           </Badge>
                         </TableCell>
-                        <TableCell>
-                          <span className="text-sm text-muted-foreground">
+                        <TableCell className={DENSE_CELL}>
+                          <span className="whitespace-nowrap text-muted-foreground">
                             {format(new Date(env.createdAt), "MMM d, yyyy")}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Button size="sm" variant="ghost" aria-label={`View ${env.subject}`} data-testid={`button-view-envelope-${env.id}`}>
+                        <TableCell className={`${DENSE_CELL} text-right`}>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`View ${env.subject}`} data-testid={`button-view-envelope-${env.id}`}>
                             <Eye className="h-4 w-4" />
                           </Button>
                         </TableCell>
