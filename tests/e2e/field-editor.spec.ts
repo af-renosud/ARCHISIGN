@@ -245,4 +245,46 @@ test.describe("Guided field-placement editor", () => {
     });
     expect(invalidPage.status).toBe(400);
   });
+
+  test("undo after a save cannot restore deleted fields", async ({ page }) => {
+    const { envelopeId } = await createEnvelope();
+    const annotationsUrl = `${BASE_URL}/api/envelopes/${envelopeId}/annotations`;
+    const storedIds = async () => {
+      const response = await fetch(annotationsUrl);
+      if (!response.ok) return null;
+      const annotations = (await response.json()) as Array<{ id: number }>;
+      return annotations.map((annotation) => annotation.id);
+    };
+    const save = async () => {
+      await page.getByTestId("button-save-fields").click();
+      const saveAnyway = page.getByTestId("button-save-anyway");
+      if (await saveAnyway.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await saveAnyway.click();
+      }
+    };
+
+    await gotoFieldEditor(page, envelopeId);
+
+    // Save one field, then remove it and save again so its server row is deleted.
+    await page.getByTestId("button-add-initial").click();
+    await save();
+    await expect.poll(async () => (await storedIds())?.length).toBe(1);
+    const deletedId = (await storedIds())![0];
+
+    await page.getByTestId("button-remove-field-0").click();
+    await save();
+    await expect.poll(storedIds).toEqual([]);
+    await expect(page.getByTestId("sidebar-field-row-0")).toHaveCount(0);
+
+    // Undo history from before the save must not bring back the deleted id.
+    await page.getByTestId("text-editor-title").click();
+    await page.keyboard.press("Control+z");
+    await expect(page.getByTestId("sidebar-field-row-0")).toHaveCount(0);
+
+    await page.getByTestId("button-add-initial").click();
+    await save();
+    await expect.poll(async () => (await storedIds())?.length).toBe(1);
+    expect(await storedIds()).not.toContain(deletedId);
+    await expect(page.getByText("Save failed")).toHaveCount(0);
+  });
 });

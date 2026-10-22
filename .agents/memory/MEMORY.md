@@ -8,4 +8,5 @@
 - [Gmail notification permissions](gmail-notification-permissions.md) — sending works while profile lookup returns insufficient scopes; keep office recipients independent of profile access.
 - [Dependency security toolchain](dependency-security-toolchain.md) — avoid unpatched Tailwind 3 glob dependencies; verify computed styles when preserving legacy utilities.
 - [Privacy-safe diagnostics](privacy-safe-diagnostics.md) — separate ordinary console diagnostics from intentional audit records when hardening personal-data logging.
+- [Field editor reload after save](field-editor-reload.md) — never reload fields from a cached annotation query mid-refetch; stale ids caused production save 404s and field loss.
 - [Document review decisions](document-review-decisions.md) — approved compact/on-demand design; use PDF.js compatibility builds for older browsers.
