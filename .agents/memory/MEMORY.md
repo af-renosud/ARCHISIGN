@@ -10,3 +10,4 @@
 - [Privacy-safe diagnostics](privacy-safe-diagnostics.md) — separate ordinary console diagnostics from intentional audit records when hardening personal-data logging.
 - [Field editor reload after save](field-editor-reload.md) — never reload fields from a cached annotation query mid-refetch; stale ids caused production save 404s and field loss.
 - [Document review decisions](document-review-decisions.md) — approved compact/on-demand design; use PDF.js compatibility builds for older browsers.
+- [ArchiDoc signature pages](archidoc-prepared-signature-pages.md) — ArchiDoc prepares appended pages using existing anchors; broader ArchiSign redesign is out of scope.
