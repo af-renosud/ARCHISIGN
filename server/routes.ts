@@ -25,6 +25,7 @@ import { ContactService } from "./services/ContactService";
 import { autoPlaceFooterInitials } from "./services/InitialPlacementService";
 import { buildContinueHandler, buildLineageHandler } from "./routes/continuation";
 import { emitEvent, uuidv7, type IdentityVerification } from "./services/EventDispatcher";
+import { completedInitialPages, signingFlow, signingConsentError } from "./services/SigningFlowService";
 import {
   ARCHIDOC_ORIGIN,
   invalidatedPlacementPatch,
@@ -836,9 +837,7 @@ export async function registerRoutes(
     const signerAnnotations = await storage.getAnnotationsByEnvelopeAndSigner(envelope.id, signer.id);
     const fixedTextAnnotations = (await storage.getAnnotationsByEnvelope(envelope.id))
       .filter((annotation) => annotation.type === "text");
-    const initialedPages = signerAnnotations
-      .filter(a => a.type === "initial" && a.value !== null)
-      .map(a => a.pageNumber);
+    const initialedPages = completedInitialPages(signerAnnotations, envelope.totalPages);
 
     const placedFields = Array.from(
       new Map([...signerAnnotations, ...fixedTextAnnotations].map((annotation) => [annotation.id, annotation])).values(),
@@ -864,6 +863,7 @@ export async function registerRoutes(
         status: envelope.status,
         totalPages: envelope.totalPages,
         signaturePlacementMode: envelope.signaturePlacementMode,
+        signedPdfUrl: envelope.signedPdfUrl ? `/api/sign/${req.params.token}/download` : null,
       },
       signer: {
         id: signer.id,
@@ -877,6 +877,8 @@ export async function registerRoutes(
       totalPages: envelope.totalPages,
       initialed: Array.from(new Set(initialedPages)),
       placedFields,
+      signingFlow: signingFlow(signerAnnotations, envelope.totalPages),
+      allSignersSigned: envelope.signers.length > 0 && envelope.signers.every(s => !!s.signedAt),
     });
   }));
 
@@ -940,19 +942,35 @@ export async function registerRoutes(
     if (signer.signedAt) return res.status(400).json({ message: "Already signed" });
 
     const { pageNumber } = req.body;
-    if (!pageNumber || typeof pageNumber !== "number") {
+    const envelope = await storage.getEnvelope(signer.envelopeId);
+    if (!envelope) return res.status(404).json({ message: "Envelope not found" });
+    if (!["sent", "viewed", "queried"].includes(envelope.status)) {
+      return res.status(409).json({ message: "This document is not available for signing." });
+    }
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > envelope.totalPages) {
       return res.status(400).json({ message: "Page number is required" });
     }
 
-    const allAnnotations = await storage.getAnnotationsByEnvelope(signer.envelopeId);
-    const placedInitial = allAnnotations.find(
+    await db.transaction(async (tx) => {
+    const locked = await storage.getEnvelopeForUpdate(signer.envelopeId, tx);
+    const currentSigner = (await storage.getSignersByEnvelope(signer.envelopeId, tx)).find(s => s.id === signer.id);
+    if (!locked || !["sent", "viewed", "queried"].includes(locked.status) || !currentSigner || currentSigner.signedAt) {
+      throw Object.assign(new Error("This document is no longer available for initials."), { status: 409 });
+    }
+    const allAnnotations = await storage.getAnnotationsByEnvelope(signer.envelopeId, tx);
+    const signerFields = allAnnotations.filter(a => a.signerId === signer.id);
+    const completed = completedInitialPages(signerFields, envelope.totalPages);
+    if (Array.from({ length: pageNumber - 1 }, (_, i) => i + 1).some(p => !completed.includes(p))) {
+      throw Object.assign(new Error("Please review the preceding pages first."), { status: 400 });
+    }
+    const placedInitials = allAnnotations.filter(
       a => a.placed && a.type === "initial" && a.pageNumber === pageNumber && a.signerId === signer.id
     );
 
     const initials = signer.fullName.split(" ").map(n => n[0]).join("").toUpperCase();
 
-    if (placedInitial) {
-      await storage.updateAnnotation(placedInitial.id, { value: initials });
+    if (placedInitials.length) {
+      for (const field of placedInitials) await storage.updateAnnotation(field.id, { value: initials }, tx);
     } else {
       await storage.createAnnotation({
         envelopeId: signer.envelopeId,
@@ -963,7 +981,7 @@ export async function registerRoutes(
         type: "initial",
         value: initials,
         placed: true,
-      });
+      }, tx);
     }
 
     await storage.createAuditEvent({
@@ -972,10 +990,11 @@ export async function registerRoutes(
       actorEmail: signer.email,
       ipAddress: req.ip || null,
       metadata: null,
+    }, tx);
     });
 
     const existingAnnotations = await storage.getAnnotationsByEnvelopeAndSigner(signer.envelopeId, signer.id);
-    const initialedPages = Array.from(new Set(existingAnnotations.filter(a => a.type === "initial").map(a => a.pageNumber)));
+    const initialedPages = completedInitialPages(existingAnnotations, envelope.totalPages);
 
     res.json({ success: true, initialed: initialedPages });
   }));
@@ -1053,11 +1072,11 @@ export async function registerRoutes(
     if (!envelope) return res.status(404).json({ message: "Envelope not found" });
 
     const existingAnnotations = await storage.getAnnotationsByEnvelopeAndSigner(envelope.id, signer.id);
-    const initialedPages = new Set(existingAnnotations.filter(a => a.type === "initial").map(a => a.pageNumber));
-
-    if (initialedPages.size < envelope.totalPages) {
-      return res.status(400).json({ message: `Please initial all ${envelope.totalPages} pages before signing.` });
+    if (!["sent", "viewed", "queried"].includes(envelope.status)) {
+      return res.status(409).json({ message: "This document is not available for signing." });
     }
+    const consentError = signingConsentError(existingAnnotations, envelope.totalPages, req.body);
+    if (consentError) return res.status(400).json({ message: consentError });
 
     const allEnvelopeAnnotations = await storage.getAnnotationsByEnvelope(envelope.id);
     // Multi-occurrence anchors (v1.5) can create several placed signature
@@ -1070,10 +1089,33 @@ export async function registerRoutes(
     );
 
     const txResult = await db.transaction(async (tx) => {
+      // Serialize review evidence with signing and concurrent recipient completion.
+      const locked = await storage.getEnvelopeForUpdate(envelope.id, tx);
+      if (!locked || !["sent", "viewed", "queried"].includes(locked.status)) {
+        throw Object.assign(new Error("This document is no longer available for signing."), { status: 409 });
+      }
       const claimed = await storage.atomicClaimSign(signer.id, tx);
       if (!claimed) {
         throw new Error("ALREADY_SIGNED");
       }
+      const finalInitials = existingAnnotations.filter(a =>
+        a.placed && a.type === "initial" && a.pageNumber === envelope.totalPages && !a.value?.trim());
+      for (const field of finalInitials) {
+        await storage.updateAnnotation(field.id, {
+          value: signer.fullName.trim().split(/\s+/).map(n => n[0]).join("").toUpperCase(),
+        }, tx);
+      }
+      await storage.createAuditEvent({
+        envelopeId: envelope.id,
+        eventType: "Final page acknowledged with signature",
+        actorEmail: signer.email,
+        ipAddress: req.ip || null,
+        metadata: JSON.stringify({
+          pageNumber: envelope.totalPages,
+          combinedInitialFieldIds: finalInitials.map(f => f.id),
+          explicitConsent: req.body?.acknowledgeFinalPage === true,
+        }),
+      }, tx);
 
       const signDateStr = new Date().toLocaleDateString("en-GB", {
         day: "2-digit",
@@ -1082,12 +1124,12 @@ export async function registerRoutes(
       });
 
       for (const dateField of placedDateFields) {
-        await storage.updateAnnotation(dateField.id, { value: signDateStr });
+        await storage.updateAnnotation(dateField.id, { value: signDateStr }, tx);
       }
 
       if (placedSignatures.length > 0) {
         for (const sig of placedSignatures) {
-          await storage.updateAnnotation(sig.id, { value: signer.fullName });
+          await storage.updateAnnotation(sig.id, { value: signer.fullName }, tx);
         }
       } else {
         await storage.createAnnotation({
