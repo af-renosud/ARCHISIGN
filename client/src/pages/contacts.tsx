@@ -216,7 +216,7 @@ export default function ContactsPage() {
 
 function ContactDialog({ open, onClose, contact }: { open: boolean; onClose: () => void; contact: Contact | null }) {
   const { toast } = useToast();
-  const form = useForm<ContactFormValues>({
+  const form = useForm<z.input<typeof localContactCreateSchema>, unknown, ContactFormValues>({
     resolver: zodResolver(localContactCreateSchema),
     values: contact ? {
       // Local-contact admin form requires email; archidoc rows are read-only here.

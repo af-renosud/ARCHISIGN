@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@google-cloud/storage": "^7.19.0",
-    "@hookform/resolvers": "^3.10.0",
+    "@hookform/resolvers": "^5.9.2",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@pdf-lib/fontkit": "^1.1.1",
     "@playwright/test": "^1.59.1",
@@ -58,7 +58,7 @@
     "crypto-random-string": "^5.0.0",
     "date-fns": "^3.6.0",
     "drizzle-orm": "^0.45.2",
-    "drizzle-zod": "^0.7.0",
+    "drizzle-zod": "^0.8.3",
     "embla-carousel-react": "^8.6.0",
     "express": "^5.0.1",
     "express-session": "^1.19.0",
@@ -70,7 +70,7 @@
     "lucide-react": "^0.453.0",
     "memoizee": "^0.4.17",
     "memorystore": "^1.6.7",
-    "multer": "^2.4.0",
+    "multer": "^2.5.0",
     "next-themes": "^0.4.6",
     "openid-client": "^6.8.2",
     "passport": "^0.7.0",
@@ -91,8 +91,8 @@
     "vaul": "^1.1.2",
     "wouter": "^3.3.5",
     "ws": "^8.21.3",
-    "zod": "^3.24.2",
-    "zod-validation-error": "^3.4.0"
+    "zod": "^4.6.7",
+    "zod-validation-error": "^5.0.0"
   },
   "devDependencies": {
     "@replit/vite-plugin-cartographer": "^0.4.4",
@@ -125,7 +125,7 @@
     },
     "@babel/core": "7.29.7",
     "@tootallnate/once": "^3.0.1",
-    "body-parser": "2.3.0",
+    "body-parser": "2.4.0",
     "brace-expansion": "2.1.7",
     "browserslist": "4.28.9",
     "form-data": "2.5.6",

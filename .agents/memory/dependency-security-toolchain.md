@@ -20,3 +20,9 @@ Keep one authoritative npm lockfile per independently installed app; do not reta
 **Why:** Dependency audits scan committed lockfiles, not just installed packages. A stale alternate lockfile can report vulnerabilities already fixed in the active dependency graph, while companion apps can independently retain real vulnerable dependencies.
 
 **How to apply:** Audit every app's own lockfile and installed graph. Remove obsolete alternate-manager lockfiles only after confirming the project does not use that manager. Include companion preview tooling when checking for unpatched `braces`.
+
+Use Zod's patched v4 implementation rather than reverting to v3 imports to resolve adapter incompatibilities.
+
+**Why:** The oversized-collection memory-exhaustion advisory has no patched Zod 3 release; its first fix is 4.6.6. Merely making types compile against the v3 compatibility implementation would not address the vulnerable validation behavior.
+
+**How to apply:** Upgrade schema-generation and form-resolver adapters together. Check runtime validation, field errors, and defaults as well as TypeScript when updating Zod.

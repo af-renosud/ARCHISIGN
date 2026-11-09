@@ -405,7 +405,7 @@ export const createApiEnvelopeRequestSchema = z.object({
   pdfFetchUrl: z.string().url("Invalid pdfFetchUrl").nullish(),
   webhookUrl: z.string().url("Invalid webhook URL").nullish().or(z.literal("")),
   expiresAt: z.string().datetime({ offset: true }).nullish(),
-  metadata: z.record(z.unknown()).nullish(),
+  metadata: z.record(z.string(), z.unknown()).nullish(),
   identityVerification: z.object({
     method: z.literal("otp_email"),
   }).nullish(),
