@@ -24,16 +24,14 @@ test("proxy trust rejects incorrectly shortened IPv4-mapped IPv6 subnets", () =>
   assert.equal(proxyaddr.compile("10.0.0.0/8")("203.0.113.1"), false);
 });
 
-test("brace expansion bounds nested, chained and quadratic rewrite payloads", () => {
-  runIsolated(`
-    const assert = require('node:assert/strict');
-    const expand = require('brace-expansion');
-    assert.deepEqual(expand('file.{js,ts}'), ['file.js', 'file.ts']);
-    expand('{' + '{a},'.repeat(7000) + 'b}');
-    expand('{{x},' + 'a,'.repeat(125000) + 'b}');
-    expand('{'.repeat(4000) + 'a,b' + '}'.repeat(4000));
-    expand('{a}' + '}'.repeat(64000) + ',z}');
-  `);
+test("obsolete globbing dependencies are absent from the application graph", () => {
+  const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
+  for (const name of Object.keys(lock.packages)) {
+    assert.ok(
+      !["glob", "minimatch", "brace-expansion"].includes(name.split("node_modules/").at(-1)!),
+      `Unexpected globbing dependency: ${name}`,
+    );
+  }
 });
 
 test("source maps with huge section offsets cannot block code reconstruction", () => {
@@ -63,12 +61,15 @@ test("selector parsing handles a large flat selector without quadratic work", ()
   `);
 });
 
-test("application and preview dependency graphs exclude all five vulnerable release ranges", () => {
+test("application and preview dependency graphs exclude vulnerable release ranges", () => {
   const minimumVersions: Record<string, number[]> = {
     "pdfjs-dist": [6, 2, 108],
     "uuid": [11, 1, 1],
     "esbuild": [0, 25, 0],
     "postcss-selector-parser": [7, 1, 6],
+    "qs": [6, 16, 1],
+    "glob": [14, 0, 2],
+    "minimatch": [11, 0, 1],
   };
   for (const file of ["package-lock.json", "artifacts/mockup-sandbox/package-lock.json"]) {
     const lock = JSON.parse(readFileSync(file, "utf8"));
