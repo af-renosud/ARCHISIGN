@@ -328,7 +328,7 @@ function FieldOverlay({
   if (!onClick) {
     return (
       <div
-        className="absolute flex items-center justify-center border border-dashed border-[#0F2C59]/60 bg-background/90 rounded-sm text-[#0F2C59]"
+        className="absolute flex items-center justify-center border-2 border-solid border-[#F97316] bg-background/90 rounded-sm text-[#0F2C59]"
         style={{ left, top, width, height }}
         data-testid={`${testId}-preview`}
         title={kind === "signature" ? "Signature location — applied only after your final consent" : "Initials location"}
@@ -345,7 +345,7 @@ function FieldOverlay({
       type="button"
       onClick={onClick}
       disabled={pending}
-      className="absolute flex items-center justify-center border-2 border-dashed border-orange-500 bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm cursor-pointer disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-safe:animate-pulse"
+      className="absolute flex items-center justify-center border-2 border-solid border-[#F97316] bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm cursor-pointer disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-safe:animate-pulse"
       style={{ left, top, width, height }}
       data-testid={`${testId}-placeholder`}
     >
@@ -412,7 +412,7 @@ function FixedBottomSignatureOverlay({
   if (!onClick) {
     return (
       <div
-        className="absolute flex items-center justify-center border border-dashed border-[#0F2C59]/60 bg-background/90 text-[#0F2C59] rounded-sm"
+        className="absolute flex items-center justify-center border-2 border-solid border-[#F97316] bg-background/90 text-[#0F2C59] rounded-sm"
         style={{ left, top, width, height }}
         data-testid="field-signature-fixed-bottom-preview"
       >
@@ -426,7 +426,7 @@ function FixedBottomSignatureOverlay({
       type="button"
       onClick={onClick}
       disabled={pending}
-      className="absolute flex flex-col items-center justify-center border-2 border-dashed border-orange-500 bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm cursor-pointer disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-safe:animate-pulse"
+      className="absolute flex flex-col items-center justify-center border-2 border-solid border-[#F97316] bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm cursor-pointer disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-safe:animate-pulse"
       style={{ left, top, width, height }}
       data-testid="field-signature-fixed-bottom-placeholder"
     >
