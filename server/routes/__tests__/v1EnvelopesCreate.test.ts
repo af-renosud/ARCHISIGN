@@ -21,6 +21,7 @@ const PATCHED_STORAGE_KEYS = [
   "createAnnotation",
   "createAuditEvent",
   "getEnvelope",
+  "getSignersByEnvelope",
   "atomicClaimEnvelopeSend",
 ] as const;
 
@@ -59,6 +60,9 @@ function installFakeStorage() {
       return envelope
         ? { ...envelope, signers: [], communicationLogs: [], auditEvents: [] }
         : undefined;
+    },
+    async getSignersByEnvelope(_id: number) {
+      return [];
     },
     async atomicClaimEnvelopeSend(id: number, at: Date) {
       const index = createdEnvelopes.findIndex((row) => row.id === id && row.status === "draft");

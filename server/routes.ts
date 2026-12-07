@@ -267,6 +267,100 @@ export async function registerRoutes(
     res.json(updated);
   }));
 
+  // Draft signer management. Signers can only be added or removed while the
+  // envelope is a draft; once sent, continuation envelopes cover changes.
+  // Each change runs inside mutateDraftPlacement so the envelope row is
+  // locked, the draft state is re-checked, and ArchiDoc placement approval is
+  // invalidated in the same transaction (see placement-review send fencing).
+  const signerChangeReason = {
+    code: "signers_changed",
+    message: "The signer list was changed and the signature placement must be reviewed again.",
+  };
+
+  app.post("/api/envelopes/:id/signers", validateId, asyncHandler(async (req, res) => {
+    const id = (req as any).validatedId;
+    const parsed = createSignerRequestSchema.safeParse({
+      email: typeof req.body?.email === "string" ? req.body.email.trim() : req.body?.email,
+      fullName: typeof req.body?.fullName === "string" ? req.body.fullName.trim() : req.body?.fullName,
+    });
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Invalid signer data", errors: parsed.error.flatten().fieldErrors });
+    }
+    const existing = await storage.getEnvelope(id);
+    if (!existing) return res.status(404).json({ message: "Envelope not found" });
+    if (existing.status !== "draft") {
+      return res.status(409).json({ code: "envelope_not_draft", message: "Signers can only be changed while the envelope is a draft." });
+    }
+    const { email, fullName } = parsed.data;
+    const signer = await mutateDraftPlacement(id, signerChangeReason, req.ip || null, async (executor) => {
+      const current = await storage.getSignersByEnvelope(id, executor);
+      if (current.some((s) => s.email.toLowerCase() === email.toLowerCase())) {
+        throw Object.assign(new Error("This email is already a signer on this envelope."), {
+          status: 409,
+          code: "signer_duplicate_email",
+        });
+      }
+      const created = await storage.createSigner({
+        envelopeId: id,
+        email,
+        fullName,
+        accessToken: generateToken(),
+      }, executor);
+      await storage.createAuditEvent({
+        envelopeId: id,
+        eventType: "Signer added",
+        actorEmail: actorEmail(req),
+        ipAddress: req.ip || null,
+        metadata: JSON.stringify({ signerId: created.id, fullName, email }),
+      }, executor);
+      return created;
+    });
+    ContactService.bumpLastUsed([email]).catch(() => {});
+    res.status(201).json(signer);
+  }));
+
+  app.delete("/api/envelopes/:id/signers/:signerId", validateId, asyncHandler(async (req, res) => {
+    const id = (req as any).validatedId;
+    const signerId = Number(req.params.signerId);
+    if (!Number.isInteger(signerId) || signerId <= 0) {
+      return res.status(400).json({ message: "Invalid signer ID" });
+    }
+    const existing = await storage.getEnvelope(id);
+    if (!existing) return res.status(404).json({ message: "Envelope not found" });
+    if (existing.status !== "draft") {
+      return res.status(409).json({ code: "envelope_not_draft", message: "Signers can only be changed while the envelope is a draft." });
+    }
+    const removedFields = await mutateDraftPlacement(id, signerChangeReason, req.ip || null, async (executor) => {
+      const current = await storage.getSignersByEnvelope(id, executor);
+      const target = current.find((s) => s.id === signerId);
+      if (!target) {
+        throw Object.assign(new Error("Signer not found"), { status: 404, code: "signer_not_found" });
+      }
+      if (current.length <= 1) {
+        throw Object.assign(new Error("An envelope must keep at least one signer."), {
+          status: 409,
+          code: "last_signer",
+        });
+      }
+      const fields = await storage.getAnnotationsByEnvelopeAndSigner(id, signerId, executor);
+      await storage.deleteSigner(signerId, executor);
+      await storage.createAuditEvent({
+        envelopeId: id,
+        eventType: "Signer removed",
+        actorEmail: actorEmail(req),
+        ipAddress: req.ip || null,
+        metadata: JSON.stringify({
+          signerId,
+          fullName: target.fullName,
+          email: target.email,
+          removedFields: fields.length,
+        }),
+      }, executor);
+      return fields.length;
+    });
+    res.json({ success: true, removedFields });
+  }));
+
   // "Send for further signature" (continuation) routes — handlers live in
   // ./routes/continuation.ts, logic in services/ContinuationService.
   app.post("/api/envelopes/:id/continue", validateId, buildContinueHandler({

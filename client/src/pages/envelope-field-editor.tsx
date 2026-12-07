@@ -277,11 +277,29 @@ export default function EnvelopeFieldEditor() {
   }, [existingAnnotations, loaded, annotationsFetching]);
 
   useEffect(() => {
-    if (envelope?.signers?.length && !selectedSignerId) {
-      setSelectedSignerId(envelope.signers[0].id);
-      setExpandedSigners(new Set([envelope.signers[0].id]));
+    const signers = envelope?.signers;
+    if (!signers?.length) return;
+    // Signers can be added or removed on a draft. If the selected signer was
+    // removed, fall back to the first remaining signer.
+    if (!selectedSignerId || !signers.some((s) => s.id === selectedSignerId)) {
+      setSelectedSignerId(signers[0].id);
+      setExpandedSigners(new Set([signers[0].id]));
     }
   }, [envelope, selectedSignerId]);
+
+  // Fields for a removed signer were cascade-deleted on the server. Drop them
+  // locally too (with history, which may reference them) so a later save does
+  // not try to update or recreate fields for a signer that no longer exists.
+  useEffect(() => {
+    const signers = envelope?.signers;
+    if (!signers || !loaded) return;
+    const signerIds = new Set(signers.map((s) => s.id));
+    if (fields.every((f) => signerIds.has(f.signerId))) return;
+    setFields(fields.filter((f) => signerIds.has(f.signerId)));
+    setUndoStack([]);
+    setRedoStack([]);
+    setSelectedFieldIndex(null);
+  }, [envelope?.signers, loaded, fields]);
 
   useEffect(() => {
     if (envelope?.signaturePlacementMode) {

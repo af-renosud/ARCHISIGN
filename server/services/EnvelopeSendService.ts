@@ -16,6 +16,7 @@ export interface InitialEnvelopeSendDeps {
   storage: Pick<
     IStorage,
     | "getEnvelope"
+    | "getSignersByEnvelope"
     | "atomicClaimEnvelopeSend"
     | "atomicReleaseEnvelopeSend"
     | "updateEnvelope"
@@ -115,13 +116,13 @@ export async function sendEnvelopeForSigning(
   ]);
 
   const claimedAt = new Date();
-  const envelope = await claimEnvelopeForInitialSend(
+  const claimed = await claimEnvelopeForInitialSend(
     storedEnvelope,
     input.request,
     claimedAt,
     deps.storage,
   );
-  if (!envelope) {
+  if (!claimed) {
     const refreshed = await deps.storage.getEnvelope(input.envelopeId);
     const refreshedPlacementBlock = refreshed ? placementReviewBlock(refreshed) : null;
     if (refreshedPlacementBlock) {
@@ -137,6 +138,15 @@ export async function sendEnvelopeForSigning(
       { code: "send_conflict" },
     );
   }
+
+  // Draft signers can be added or removed until the claim commits; those
+  // mutations lock the envelope row and re-check draft status, so once the
+  // claim has succeeded the signer list is frozen. Deliver to that committed
+  // list, not the snapshot read before the claim.
+  const envelope: FullEnvelope = {
+    ...claimed,
+    signers: await deps.storage.getSignersByEnvelope(input.envelopeId),
+  };
 
   const emailResults: { email: string; success: boolean; error?: string }[] = [];
   for (const signer of envelope.signers) {
