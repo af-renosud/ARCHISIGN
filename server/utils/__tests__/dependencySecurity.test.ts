@@ -68,6 +68,8 @@ test("application and preview dependency graphs exclude vulnerable release range
     "esbuild": [0, 25, 0],
     "postcss-selector-parser": [7, 1, 6],
     "qs": [6, 16, 1],
+    "ws": [8, 23, 0],
+    "fast-xml-parser": [5, 12, 1],
     "glob": [14, 0, 2],
     "minimatch": [11, 0, 1],
   };
