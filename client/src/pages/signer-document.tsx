@@ -317,7 +317,7 @@ export default function SignerDocument() {
         <DialogDescription>Ask the architect about this document. Your progress is saved; you do not need to sign until you are ready.</DialogDescription>
       </DialogHeader>
         <label htmlFor="clarification-message" className="text-sm font-medium">Your question</label>
-        <Textarea id="clarification-message" value={queryMessage} onChange={event => setQueryMessage(event.target.value)} rows={4} className="resize-none" data-testid="input-query-message" />
+        <Textarea id="clarification-message" value={queryMessage} onChange={event => setQueryMessage(event.target.value)} rows={4} data-testid="input-query-message" />
         {queryMutation.isError && <p role="alert" className="text-sm text-destructive">{queryMutation.error.message}</p>}
         <DialogFooter>
           <Button variant="outline" disabled={queryMutation.isPending} onClick={() => setQueryDialogOpen(false)} data-testid="button-cancel-query">Cancel</Button>

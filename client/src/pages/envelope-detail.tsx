@@ -896,7 +896,6 @@ export default function EnvelopeDetail() {
                     placeholder="Type your response to the signer's query..."
                     value={replyMessage}
                     onChange={(e) => setReplyMessage(e.target.value)}
-                    className="resize-none"
                     rows={3}
                     data-testid="input-reply-message"
                   />

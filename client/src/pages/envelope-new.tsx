@@ -211,8 +211,7 @@ export default function EnvelopeNew() {
                       <FormControl>
                         <Textarea
                           placeholder="Add a personal message to include in the signing invitation email..."
-                          className="resize-none"
-                          rows={3}
+                          rows={5}
                           {...field}
                           data-testid="input-message"
                         />
