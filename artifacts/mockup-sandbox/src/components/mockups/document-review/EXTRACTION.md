@@ -1,0 +1,10 @@
+# Current: source extraction, not a redesign
+
+- `client/src/pages/envelope-detail.tsx`: back control lines 98–104; main container/header lines 314–381 (signed-state branch 352–357 and delete control 372–379); tabs and complete Overview markup lines 496–625; `InfoRow` lines 1123–1130.
+- Markup, utility classes, spacing, grid breakpoint, icon sizes and both `height: "500px"` iframe declarations are preserved. Only the currently applicable signed-state header branch is included.
+- Real Card/CardContent, Button, Badge, Tabs and Separator implementations come from `client/src/components/ui/{card,button,badge,tabs,separator}.tsx`. Group-local copies retain their source class strings; unused Card exports/comments are omitted. `cn` resolves to the sandbox's equivalent clsx/tailwind-merge helper.
+- `_group.css` takes applicable light/dark tokens and elevation rules from `client/src/index.css` lines 40–200 and 281–320, base styling from 25–29 and 202–209, and Open Sans from `client/index.html` line 11. Source radius overrides come from `tailwind.config.ts`. Local CSS adapters retain these values under Tailwind 4 without editing sandbox global CSS. Signature-only font faces and unrelated sidebar/chart tokens are unused and omitted.
+- All envelope/timeline/signer values are explicitly fictional DEMO fixtures. No API, query client, auth, router, clipboard, dialogs, mutations, other detail-tab bodies, app sidebar or account shell are included.
+- Navigation, continue and delete are explicit stub notices. Tabs are held on Overview; selecting another tab explains the extraction boundary instead of implying those bodies exist.
+- Both PDF URLs use the same locally generated three-page `public/documents/document-review-demo.pdf`. The “Signed PDF” is a synthetic stand-in, not an actual signature or certification. Reproduce from repository root with `node artifacts/mockup-sandbox/src/components/mockups/document-review/_shared/generate-demo-pdf.cjs`.
+- A modest label and action notices are the only added UI outside the source pane.

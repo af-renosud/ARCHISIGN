@@ -130,6 +130,8 @@ test.describe("Guided signing flow", () => {
 
   test("complete external-signer journey end-to-end", async ({ page }) => {
     const { envelopeId, signerId, accessToken } = await createEnvelope();
+    // Fixture dispatch state only; do not send invitations to exercise the UI.
+    await pool.query("UPDATE envelopes SET status = 'sent', placement_review_state = 'not_required' WHERE id = $1", [envelopeId]);
     test.info().annotations.push({
       type: "envelope",
       description: `envelopeId=${envelopeId} signerId=${signerId}`,
@@ -147,29 +149,16 @@ test.describe("Guided signing flow", () => {
     await typeOtp(page, "123456");
     await page.getByTestId("button-verify-otp").click();
 
-    // ---- Banner + Start gate ---------------------------------------------
+    // ---- Direct review; no redundant start confirmation ------------------
     await page.waitForURL(`**/sign/${accessToken}/document`);
     await expect(page.getByTestId("text-doc-subject")).toBeVisible();
 
-    await expect(page.getByTestId("banner-top-instructions")).toContainText(
-      "Review the document first and when you are ready to proceed click start",
-    );
-    await expect(page.getByTestId("review-mode-container")).toBeVisible();
-    await expect(page.getByTestId("button-start-signing")).toBeVisible();
-    await expect(page.getByTestId("stepper-progress")).toHaveCount(0);
-    await expect(page.getByTestId("button-initial-page-1")).toHaveCount(0);
-
-    await page.getByTestId("button-start-signing").click();
-    await expect(page.getByTestId("dialog-start-confirm")).toBeVisible();
-    await page.getByTestId("button-confirm-start").click();
-
-    // ---- Wizard initial state --------------------------------------------
-    await expect(page.getByTestId("stepper-progress")).toBeVisible();
-    await expect(page.getByTestId("text-step-label")).toContainText("Step 1 of 4");
+    await expect(page.getByTestId("dialog-start-confirm")).toHaveCount(0);
+    await expect(page.getByTestId("text-step-label")).toContainText("Review page 1");
     await expect(page.getByTestId("text-page-indicator")).toHaveText("Page 1 of 3");
-    await expect(page.getByTestId("badge-initial-progress")).toHaveText("0/3 initialed");
+    await expect(page.getByTestId("badge-initial-progress")).toHaveText("0/2 review pages initialed");
     await expect(page.getByTestId("button-initial-page-1")).toBeVisible();
-    await expect(page.getByTestId("button-prev-page")).toBeDisabled();
+    await expect(page.getByTestId("button-prev-page")).toHaveCount(0);
     // Forward-skip is impossible while only page 1 is current.
     await expect(page.getByTestId("button-initial-page-2")).toHaveCount(0);
     await expect(page.getByTestId("button-initial-page-3")).toHaveCount(0);
@@ -177,7 +166,7 @@ test.describe("Guided signing flow", () => {
     // ---- Initial page 1 → auto-advance to page 2 -------------------------
     await page.getByTestId("button-initial-page-1").click();
     await expect(page.getByTestId("text-page-indicator")).toHaveText("Page 2 of 3");
-    await expect(page.getByTestId("badge-initial-progress")).toHaveText("1/3 initialed");
+    await expect(page.getByTestId("badge-initial-progress")).toHaveText("1/2 review pages initialed");
     await expect(page.getByTestId("button-initial-page-2")).toBeVisible();
     await expect(page.getByTestId("button-initial-page-3")).toHaveCount(0); // still no skip
     await expect(page.getByTestId("button-prev-page")).toBeEnabled();
@@ -185,23 +174,20 @@ test.describe("Guided signing flow", () => {
     // ---- Restricted back-nav: only to already-initialed pages ------------
     await page.getByTestId("button-prev-page").click();
     await expect(page.getByTestId("text-page-indicator")).toHaveText("Page 1 of 3");
-    await expect(page.getByTestId("button-initial-page-1")).toHaveCount(0);
-    await expect(page.getByTestId("button-prev-page")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Continue review" })).toBeVisible();
+    await expect(page.getByTestId("button-prev-page")).toHaveCount(0);
 
     // ---- Reload-resume: jumps to next un-initialed page ------------------
     await page.reload();
     await expect(page.getByTestId("text-page-indicator")).toHaveText("Page 2 of 3");
     await expect(page.getByTestId("button-initial-page-2")).toBeVisible();
 
-    // ---- Initial pages 2 + 3 ---------------------------------------------
+    // ---- Initial page 2, acknowledge final page through signature ---------
     await page.getByTestId("button-initial-page-2").click();
     await expect(page.getByTestId("text-page-indicator")).toHaveText("Page 3 of 3");
-    await expect(page.getByTestId("badge-initial-progress")).toHaveText("2/3 initialed");
-
-    await page.getByTestId("button-initial-page-3").click();
-    await expect(page.getByTestId("text-step-label")).toContainText("Final Step");
-    await expect(page.getByTestId("text-ready-to-sign")).toBeVisible();
-    await expect(page.getByTestId("badge-initial-progress")).toHaveText("3/3 initialed");
+    await expect(page.getByTestId("badge-initial-progress")).toHaveText("2/2 review pages initialed");
+    await expect(page.getByTestId("button-initial-page-3")).toHaveCount(0);
+    await expect(page.getByTestId("text-step-label")).toContainText("Review the final page");
     await expect(page.getByTestId("button-final-sign")).toBeEnabled();
 
     // ---- Final signature -------------------------------------------------

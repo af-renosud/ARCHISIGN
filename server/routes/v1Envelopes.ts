@@ -766,6 +766,11 @@ export function buildV1EnvelopesRouter(): Router {
       });
     }
 
+    // Draft signers may change until the claim commits (signer mutations lock
+    // the envelope row and re-check draft status). Deliver to the committed
+    // list rather than the snapshot read before the claim.
+    envelope.signers = await storage.getSignersByEnvelope(envelopeId);
+
     const baseUrl = `${req.protocol}://${req.get("host")}`;
     const emailCfg = await loadEmailSettings();
 

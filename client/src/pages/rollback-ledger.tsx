@@ -155,7 +155,6 @@ export default function RollbackLedger() {
                     onChange={(e) => setFormNote(e.target.value)}
                     placeholder="Notes optionnelles..."
                     data-testid="input-version-note"
-                    className="resize-none"
                   />
                 </div>
                 <div>

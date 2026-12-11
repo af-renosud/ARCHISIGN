@@ -59,6 +59,24 @@ export function isSharedInbox(map: Map<string, number>, email: string | null | u
   return (map.get(email.toLowerCase()) ?? 0) > 1;
 }
 
+/** Shared-inbox warning shown under a signer picker. */
+export function SharedInboxNotice({ email, testId }: { email: string; testId: string }) {
+  return (
+    <div className="mt-2" data-testid={testId}>
+      <Badge
+        variant="outline"
+        className="text-[10px] px-1.5 py-0.5 border-amber-500/60 text-amber-700 dark:text-amber-400"
+      >
+        <UsersIcon className="h-3 w-3 mr-1" />
+        shared inbox — verify the name before sending
+      </Badge>
+      <p className="text-[11px] text-muted-foreground mt-1">
+        Multiple contacts use <code className="font-mono">{email}</code>. The OTP and signing link will be sent to this inbox; double-check the signer name above is correct.
+      </p>
+    </div>
+  );
+}
+
 interface Props {
   value: ContactPick | null;
   onChange: (pick: ContactPick) => void;

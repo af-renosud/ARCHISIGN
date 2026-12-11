@@ -1,0 +1,82 @@
+# ArchiSign pre-publish checks on GitHub.
+# Runs the same gate as ./scripts/pre-publish-check.sh on every push and pull
+# request, against a throwaway Postgres database. No real secrets are used:
+# files and emails stay in the local test sandbox, partner API keys are
+# generated per run, and nothing is published.
+name: Pre-publish checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Typecheck, build, server and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: archisign
+          POSTGRES_PASSWORD: archisign
+          POSTGRES_DB: archisign_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U archisign"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      CI: "true"
+      NODE_ENV: development
+      DATABASE_URL: postgres://archisign:archisign@localhost:5432/archisign_ci
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else
+      ARCHISIGN_DISABLE_SCHEDULERS: "1"
+      E2E_PORT: "5055"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dependency vulnerability audit (high and critical)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Create database schema
+        run: npm run db:push
+
+      - name: Pre-publish gate
+        run: ./scripts/pre-publish-check.sh
+
+      - name: Upload test logs, screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-publish-results
+          path: |
+            generated-artifacts/pre-publish/
+            test-results/
+            playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore

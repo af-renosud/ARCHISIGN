@@ -304,11 +304,11 @@ async function resolveTextPlacements(
   if (wanted.length === 0) return results;
 
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const doc = await pdfjs.getDocument({
+  const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(pdfBuffer),
-    isEvalSupported: false,
     useSystemFonts: true,
-  }).promise;
+  });
+  const doc = await loadingTask.promise;
 
   try {
     for (let pageNo = 1; pageNo <= doc.numPages; pageNo++) {
@@ -394,7 +394,7 @@ async function resolveTextPlacements(
       page.cleanup();
     }
   } finally {
-    await doc.destroy();
+    await loadingTask.destroy();
   }
 
   return results;
@@ -842,10 +842,52 @@ async function renderCertificatePages(
   let pagesAdded = 1;
   let y = PAGE_HEIGHT - MARGIN_TOP;
 
+  // Standard-font drawText emits glyph advances without kerning, whereas
+  // widthOfTextAtSize on a whole string includes kerning adjustments.
+  const textWidth = (text: string, face: any, size: number) =>
+    Array.from(text).reduce((width, character) => width + face.widthOfTextAtSize(character, size), 0);
+
+  // PDF text has no automatic clipping or wrapping. Measure the actual font,
+  // including long unbroken tokens (emails, hashes, references and URLs).
+  const wrap = (text: string, width: number, size = SMALL, bold = false): string[] => {
+    const face = bold ? fontBold : font;
+    const result: string[] = [];
+    for (const paragraph of text.split(/\r?\n/)) {
+      let line = "";
+      for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (textWidth(candidate, face, size) <= width) {
+          line = candidate;
+          continue;
+        }
+        if (line) result.push(line);
+        line = "";
+        for (const character of word) {
+          if (line && textWidth(line + character, face, size) > width) {
+            result.push(line);
+            line = "";
+          }
+          line += character;
+        }
+      }
+      result.push(line);
+    }
+    return result;
+  };
+
   const drawPageFooter = () => {
     const totalLabel = expectedTotalPages > 0 ? String(expectedTotalPages) : "?";
+    const suffix = ` · Certificate of Completion · page ${pagesAdded} of ${totalLabel} · doc-hash ${truncate(documentHash, 24)}`;
+    let prefix = `Envelope ${ctx.envelopeId} · ${ctx.firmName}`.replace(/\s+/g, " ");
+    const available = PAGE_WIDTH - 2 * MARGIN_X;
+    if (textWidth(prefix + suffix, font, 7) > available) {
+      while (prefix && textWidth(prefix + "…" + suffix, font, 7) > available) {
+        prefix = prefix.slice(0, -1);
+      }
+      prefix += "…";
+    }
     page.drawText(
-      `Envelope ${ctx.envelopeId} · ${ctx.firmName} · Certificate of Completion · page ${pagesAdded} of ${totalLabel} · doc-hash ${truncate(documentHash, 24)}`,
+      prefix + suffix,
       { x: MARGIN_X, y: MARGIN_BOTTOM - 25, size: 7, font, color: rgb(0.4, 0.4, 0.4) },
     );
   };
@@ -882,11 +924,36 @@ async function renderCertificatePages(
     });
   };
 
+  type Cell = { text: string; x: number; width: number; bold?: boolean };
+  const drawRow = (cells: Cell[], size = SMALL, color?: [number, number, number]) => {
+    const wrapped = cells.map(cell => wrap(cell.text, cell.width, size, cell.bold));
+    const count = Math.max(...wrapped.map(lines => lines.length));
+    const lineHeight = Math.max(LINE, size + 3);
+    // Keep ordinary rows together. Very tall values may continue on the next
+    // page, but each physical line is still checked against the bottom margin.
+    ensureSpace(Math.min(count * lineHeight, PAGE_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM));
+    for (let i = 0; i < count; i++) {
+      ensureSpace(lineHeight);
+      cells.forEach((cell, index) => {
+        if (wrapped[index][i]) {
+          drawText(wrapped[index][i], { x: cell.x, size, bold: cell.bold, color });
+        }
+      });
+      y -= lineHeight;
+    }
+  };
+  const paragraph = (text: string, size = SMALL, bold = false, color?: [number, number, number]) =>
+    drawRow([{ text, x: MARGIN_X, width: PAGE_WIDTH - 2 * MARGIN_X, bold }], size, color);
+  const detailRow = (label: string, value: string) => drawRow([
+    { text: label, x: MARGIN_X, width: 102, bold: true },
+    { text: value, x: MARGIN_X + 110, width: PAGE_WIDTH - 2 * MARGIN_X - 110 },
+  ]);
+
   // Title
   drawText("Certificate of Completion", { size: 18, bold: true });
   y -= 22;
-  drawText(`Issued by ${ctx.firmName}`, { size: SMALL, color: [0.4, 0.4, 0.4] });
-  y -= 18;
+  paragraph(`Issued by ${ctx.firmName}`, SMALL, false, [0.4, 0.4, 0.4]);
+  y -= 6;
   drawHr();
   y -= 14;
 
@@ -897,34 +964,33 @@ async function renderCertificatePages(
   const colX2 = PAGE_WIDTH / 2 + 10;
   const header: Array<[string, string, string, string]> = [
     [`Envelope ID:`, String(ctx.envelopeId), `Status:`, ctx.status],
-    [`Subject:`, truncate(ctx.subject || "", 60), `Origin:`, ctx.origin || "local"],
-    [`External Ref:`, ctx.externalRef || "—", `Originator:`, truncate(originator, 60)],
+    [`Subject:`, ctx.subject || "", `Origin:`, ctx.origin || "local"],
+    [`External Ref:`, ctx.externalRef || "—", `Originator:`, originator],
     [`Sender IP:`, ctx.senderIpAddress || "—", `Time zone:`, timeZoneLabel],
     [`Document Pages:`, String(ctx.totalDocumentPages), `Signatures:`, String(ctx.signatureCount)],
     [`Initials:`, String(ctx.initialCount), `Created:`, formatTs(ctx.envelopeCreatedAt)],
     [`Completed:`, formatTs(ctx.envelopeCompletedAt ?? null), `Certificate Pages:`, totalCertPagesLabel],
   ];
   for (const [l1, v1, l2, v2] of header) {
-    ensureSpace(LINE);
-    drawText(l1, { size: SMALL, bold: true });
-    page.drawText(v1, { x: MARGIN_X + 90, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    page.drawText(l2, { x: colX2, y, size: SMALL, font: fontBold, color: rgb(0.1, 0.1, 0.1) });
-    page.drawText(v2, { x: colX2 + 90, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    y -= LINE;
+    drawRow([
+      { text: l1, x: MARGIN_X, width: 85, bold: true },
+      { text: v1, x: MARGIN_X + 90, width: colX2 - MARGIN_X - 102 },
+      { text: l2, x: colX2, width: 85, bold: true },
+      { text: v2, x: colX2 + 90, width: PAGE_WIDTH - MARGIN_X - colX2 - 90 },
+    ]);
   }
 
   // Continuation lineage — bind this certificate to the parent evidence chain.
   if (ctx.parentEnvelopeId) {
     ensureSpace(LINE * 2 + 6);
-    drawText(`Continuation of Envelope ${ctx.parentEnvelopeId}`, { size: SMALL, bold: true, color: [0.5, 0.2, 0] });
-    y -= LINE;
-    drawText(
+    paragraph(`Continuation of Envelope ${ctx.parentEnvelopeId}`, SMALL, true, [0.5, 0.2, 0]);
+    paragraph(
       `Parent signed-document SHA-256: ${ctx.parentDocumentHash || "—"}`,
-      { size: 8, color: [0.35, 0.35, 0.35] },
+      8, false, [0.35, 0.35, 0.35],
     );
-    y -= LINE;
   }
 
+  ensureSpace(50);
   y -= 8;
   drawHr();
   y -= 14;
@@ -933,13 +999,14 @@ async function renderCertificatePages(
   drawText("Milestones", { size: 12, bold: true });
   y -= 16;
   for (const m of deriveMilestones(ctx)) {
-    ensureSpace(LINE);
-    drawText(m.label, { size: SMALL, bold: true });
-    page.drawText(formatTs(m.timestamp), { x: MARGIN_X + 110, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    page.drawText(truncate(m.actor, 50), { x: MARGIN_X + 260, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    y -= LINE;
+    drawRow([
+      { text: m.label, x: MARGIN_X, width: 102, bold: true },
+      { text: formatTs(m.timestamp), x: MARGIN_X + 110, width: 142 },
+      { text: m.actor, x: MARGIN_X + 260, width: PAGE_WIDTH - 2 * MARGIN_X - 260 },
+    ]);
   }
 
+  ensureSpace(64);
   y -= 8;
   drawHr();
   y -= 14;
@@ -966,32 +1033,17 @@ async function renderCertificatePages(
       ["OTP verified", formatTs(s.otpVerifiedAt)],
       ["Signed", formatTs(s.signedAt)],
       ["IP address", s.signerIpAddress || "—"],
-      ["User agent", truncate(s.signerUserAgent || "—", 80)],
+      ["User agent", s.signerUserAgent || "—"],
       ["Authentication ID", authId],
     ];
 
-    ensureSpace(lines.length * LINE + 28);
-    drawText(s.fullName, { size: 11, bold: true });
-    y -= LINE + 2;
+    ensureSpace(42);
+    paragraph(s.fullName, 11, true);
     for (const [k, v] of lines) {
-      ensureSpace(LINE);
-      drawText(k, { size: SMALL, bold: true });
-      page.drawText(v, { x: MARGIN_X + 110, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-      y -= LINE;
+      detailRow(k, v);
     }
-    // Adoption note (wrapped to two lines if necessary)
-    const half = 95;
-    const adoption1 = adoption.length > half ? adoption.slice(0, adoption.lastIndexOf(" ", half)) : adoption;
-    const adoption2 = adoption.length > half ? adoption.slice(adoption.lastIndexOf(" ", half) + 1) : "";
-    ensureSpace(LINE);
-    drawText("Signature adoption", { size: SMALL, bold: true });
-    page.drawText(truncate(adoption1, 95), { x: MARGIN_X + 110, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    y -= LINE;
-    if (adoption2) {
-      ensureSpace(LINE);
-      page.drawText(truncate(adoption2, 95), { x: MARGIN_X + 110, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-      y -= LINE;
-    }
+    detailRow("Signature adoption", adoption);
+    ensureSpace(20);
     y -= 6;
     drawHr();
     y -= 10;
@@ -1012,24 +1064,23 @@ async function renderCertificatePages(
     return da - db;
   });
   for (const ev of eventsAsc) {
-    ensureSpace(LINE);
-    page.drawText(truncate(ev.eventType, 32), { x: MARGIN_X, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    page.drawText(truncate(ev.actorEmail || "—", 28), { x: MARGIN_X + 180, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    page.drawText(formatTs(ev.timestamp), { x: MARGIN_X + 340, y, size: SMALL, font, color: rgb(0.1, 0.1, 0.1) });
-    y -= LINE;
+    drawRow([
+      { text: ev.eventType, x: MARGIN_X, width: 172 },
+      { text: ev.actorEmail || "—", x: MARGIN_X + 180, width: 152 },
+      { text: formatTs(ev.timestamp), x: MARGIN_X + 340, width: PAGE_WIDTH - 2 * MARGIN_X - 340 },
+    ]);
   }
 
   y -= 12;
-  ensureSpace(40);
+  ensureSpace(80);
   drawHr();
   y -= 14;
   drawText("Document Integrity", { size: 11, bold: true });
   y -= 14;
-  drawText(`SHA-256 (signed body): ${documentHash}`, { size: SMALL });
-  y -= LINE;
-  drawText(
+  paragraph(`SHA-256 (signed body): ${documentHash}`);
+  paragraph(
     "This certificate was generated by Archisign and is bound to the signed document by the hash above. Any modification to the signed body invalidates this hash.",
-    { size: SMALL, color: [0.35, 0.35, 0.35] },
+    SMALL, false, [0.35, 0.35, 0.35],
   );
 
   drawPageFooter();

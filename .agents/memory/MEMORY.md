@@ -4,3 +4,11 @@
 - [Custom agent DNS lookup](custom-agent-dns-lookup.md) — agent `lookup` must honor `{all:true}` (Node 20+ autoSelectFamily) or outbound fetches die with "Invalid IP address: undefined".
 - [Reminder delivery fencing](reminder-delivery-fencing.md) — signing and reminder delivery use renewable ownership; provider timeout must stay below abandoned-claim recovery.
 - [Placement-review send fencing](placement-review-send-fencing.md) — field edits must lock the envelope and invalidate review atomically before conditional send claims can proceed.
+- [PDF layout verification](pdf-layout-verification.md) — standard-font width estimates can understate rendered width; verify extracted geometry as well as visual output.
+- [Gmail notification permissions](gmail-notification-permissions.md) — sending works while profile lookup returns insufficient scopes; keep office recipients independent of profile access.
+- [Dependency security toolchain](dependency-security-toolchain.md) — avoid unpatched Tailwind 3 glob dependencies; verify computed styles when preserving legacy utilities.
+- [Privacy-safe diagnostics](privacy-safe-diagnostics.md) — separate ordinary console diagnostics from intentional audit records when hardening personal-data logging.
+- [Field editor reload after save](field-editor-reload.md) — never reload fields from a cached annotation query mid-refetch; stale ids caused production save 404s and field loss.
+- [Document review decisions](document-review-decisions.md) — approved compact/on-demand design; use PDF.js compatibility builds for older browsers.
+- [ArchiDoc signature pages](archidoc-prepared-signature-pages.md) — ArchiDoc prepares appended pages using existing anchors; broader ArchiSign redesign is out of scope.
+- [Recipient consent](recipient-consent-policy.md) — final signature acknowledges the last page; explicitly required final initials use combined consent.

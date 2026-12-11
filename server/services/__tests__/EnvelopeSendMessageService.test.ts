@@ -140,6 +140,9 @@ function makeSendHarness(options: { failEmail?: boolean; envelopeOverrides?: Rec
     async getEnvelope(id: number) {
       return id === envelope.id ? envelope : undefined;
     },
+    async getSignersByEnvelope(id: number) {
+      return id === envelope.id ? envelope.signers : [];
+    },
     async atomicClaimEnvelopeSend(id: number, at: Date, update: any) {
       if (id !== envelope.id || envelope.status !== "draft") return null;
       envelope = { ...envelope, ...(update ?? {}), status: "sent", updatedAt: at };
@@ -192,6 +195,9 @@ function makeSendHarness(options: { failEmail?: boolean; envelopeOverrides?: Rec
     invitations,
     audits,
     getEnvelope: () => envelope,
+    setSigners: (signers: any[]) => {
+      envelope = { ...envelope, signers };
+    },
     getReleases: () => releases,
   };
 }
@@ -340,4 +346,47 @@ test("dashboard send rejects a stale approval whose placement revision changed",
     },
   );
   assert.equal(harness.invitations.length, 0);
+});
+test("send delivers to the signer list committed before the claim, not the pre-claim snapshot", async () => {
+  const harness = makeSendHarness({ envelopeOverrides: { webhookUrl: "https://hooks.example.test/sent" } });
+  const webhookEvents: any[] = [];
+  let releaseGate!: () => void;
+  const gate = new Promise<void>((resolve) => { releaseGate = resolve; });
+  let reachedGate!: () => void;
+  const paused = new Promise<void>((resolve) => { reachedGate = resolve; });
+  const deps = {
+    ...harness.deps,
+    // Pause after send has read the envelope but before it claims it.
+    getGmailProfile: async () => {
+      reachedGate();
+      await gate;
+      return "admin@example.com";
+    },
+    emitEvent: async (event: any) => {
+      webhookEvents.push(event);
+    },
+  };
+
+  const sending = sendEnvelopeForSigning(
+    {
+      envelopeId: 17,
+      request: sendEnvelopeRequestSchema.parse({}),
+      baseUrl: "https://example.test",
+      ipAddress: "127.0.0.1",
+    },
+    deps as any,
+  );
+  await paused;
+  // A draft signer change commits: the original signer is removed and a new one added.
+  harness.setSigners([
+    { id: 92, email: "added@example.com", fullName: "Added Signer", accessToken: "token-2" },
+  ]);
+  releaseGate();
+  await sending;
+
+  assert.deepEqual(harness.invitations.map((i) => i.email), ["added@example.com"]);
+  assert.equal(webhookEvents.length, 1);
+  assert.deepEqual(webhookEvents[0].eventData.signers, [
+    { email: "added@example.com", name: "Added Signer" },
+  ]);
 });

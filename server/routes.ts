@@ -5,7 +5,7 @@ import { db } from "./db";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { insertRollbackVersionSchema, insertBackupSchema, createEnvelopeRequestSchema, createSignerRequestSchema, createApiEnvelopeRequestSchema, sendEnvelopeRequestSchema, wishlistCreateRequestSchema, wishlistUpdateRequestSchema } from "@shared/schema";
 import { z } from "zod";
-import multer from "multer";
+import { upload } from "./middleware/pdfUpload";
 import path from "path";
 import fs from "fs";
 import fsPromises from "fs/promises";
@@ -25,23 +25,12 @@ import { ContactService } from "./services/ContactService";
 import { autoPlaceFooterInitials } from "./services/InitialPlacementService";
 import { buildContinueHandler, buildLineageHandler } from "./routes/continuation";
 import { emitEvent, uuidv7, type IdentityVerification } from "./services/EventDispatcher";
+import { completedInitialPages, signingFlow, signingConsentError } from "./services/SigningFlowService";
 import {
   ARCHIDOC_ORIGIN,
   invalidatedPlacementPatch,
   placementReviewBlock,
 } from "./services/PlacementReviewService";
-
-const upload = multer({
-  dest: "uploads/",
-  limits: { fileSize: 50 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype === "application/pdf") {
-      cb(null, true);
-    } else {
-      cb(new Error("Only PDF files are allowed"));
-    }
-  },
-});
 
 // Shared certificate-context builder used by both the completion-stamping
 // path (where the cert is appended to the signed PDF) and the standalone
@@ -174,6 +163,13 @@ export async function registerRoutes(
   // with a valid OIDC session could still receive their profile JSON and
   // the frontend would render the admin shell.
 
+  if (process.env.ARCHISIGN_TEST_SANDBOX === "1") {
+    const { isTestSandbox } = await import("./testSandbox");
+    console.warn(isTestSandbox()
+      ? "[SANDBOX] ARCHISIGN_TEST_SANDBOX is enabled — files stay on local disk and emails are recorded, not sent. Test use only."
+      : "[SANDBOX] ARCHISIGN_TEST_SANDBOX ignored outside development/test.");
+  }
+
   // E2E auth bypass — gated by env var, refuses to engage in production.
   // When set, every request looks authenticated as a synthetic admin user so
   // Playwright can drive admin-only routes without an OIDC round-trip.
@@ -276,6 +272,100 @@ export async function registerRoutes(
       }, req.ip || null, (executor) => storage.updateEnvelope(id, parsed.data, executor))
       : await storage.updateEnvelope(id, parsed.data);
     res.json(updated);
+  }));
+
+  // Draft signer management. Signers can only be added or removed while the
+  // envelope is a draft; once sent, continuation envelopes cover changes.
+  // Each change runs inside mutateDraftPlacement so the envelope row is
+  // locked, the draft state is re-checked, and ArchiDoc placement approval is
+  // invalidated in the same transaction (see placement-review send fencing).
+  const signerChangeReason = {
+    code: "signers_changed",
+    message: "The signer list was changed and the signature placement must be reviewed again.",
+  };
+
+  app.post("/api/envelopes/:id/signers", validateId, asyncHandler(async (req, res) => {
+    const id = (req as any).validatedId;
+    const parsed = createSignerRequestSchema.safeParse({
+      email: typeof req.body?.email === "string" ? req.body.email.trim() : req.body?.email,
+      fullName: typeof req.body?.fullName === "string" ? req.body.fullName.trim() : req.body?.fullName,
+    });
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Invalid signer data", errors: parsed.error.flatten().fieldErrors });
+    }
+    const existing = await storage.getEnvelope(id);
+    if (!existing) return res.status(404).json({ message: "Envelope not found" });
+    if (existing.status !== "draft") {
+      return res.status(409).json({ code: "envelope_not_draft", message: "Signers can only be changed while the envelope is a draft." });
+    }
+    const { email, fullName } = parsed.data;
+    const signer = await mutateDraftPlacement(id, signerChangeReason, req.ip || null, async (executor) => {
+      const current = await storage.getSignersByEnvelope(id, executor);
+      if (current.some((s) => s.email.toLowerCase() === email.toLowerCase())) {
+        throw Object.assign(new Error("This email is already a signer on this envelope."), {
+          status: 409,
+          code: "signer_duplicate_email",
+        });
+      }
+      const created = await storage.createSigner({
+        envelopeId: id,
+        email,
+        fullName,
+        accessToken: generateToken(),
+      }, executor);
+      await storage.createAuditEvent({
+        envelopeId: id,
+        eventType: "Signer added",
+        actorEmail: actorEmail(req),
+        ipAddress: req.ip || null,
+        metadata: JSON.stringify({ signerId: created.id, fullName, email }),
+      }, executor);
+      return created;
+    });
+    ContactService.bumpLastUsed([email]).catch(() => {});
+    res.status(201).json(signer);
+  }));
+
+  app.delete("/api/envelopes/:id/signers/:signerId", validateId, asyncHandler(async (req, res) => {
+    const id = (req as any).validatedId;
+    const signerId = Number(req.params.signerId);
+    if (!Number.isInteger(signerId) || signerId <= 0) {
+      return res.status(400).json({ message: "Invalid signer ID" });
+    }
+    const existing = await storage.getEnvelope(id);
+    if (!existing) return res.status(404).json({ message: "Envelope not found" });
+    if (existing.status !== "draft") {
+      return res.status(409).json({ code: "envelope_not_draft", message: "Signers can only be changed while the envelope is a draft." });
+    }
+    const removedFields = await mutateDraftPlacement(id, signerChangeReason, req.ip || null, async (executor) => {
+      const current = await storage.getSignersByEnvelope(id, executor);
+      const target = current.find((s) => s.id === signerId);
+      if (!target) {
+        throw Object.assign(new Error("Signer not found"), { status: 404, code: "signer_not_found" });
+      }
+      if (current.length <= 1) {
+        throw Object.assign(new Error("An envelope must keep at least one signer."), {
+          status: 409,
+          code: "last_signer",
+        });
+      }
+      const fields = await storage.getAnnotationsByEnvelopeAndSigner(id, signerId, executor);
+      await storage.deleteSigner(signerId, executor);
+      await storage.createAuditEvent({
+        envelopeId: id,
+        eventType: "Signer removed",
+        actorEmail: actorEmail(req),
+        ipAddress: req.ip || null,
+        metadata: JSON.stringify({
+          signerId,
+          fullName: target.fullName,
+          email: target.email,
+          removedFields: fields.length,
+        }),
+      }, executor);
+      return fields.length;
+    });
+    res.json({ success: true, removedFields });
   }));
 
   // "Send for further signature" (continuation) routes — handlers live in
@@ -690,7 +780,8 @@ export async function registerRoutes(
       try {
         await sendReplyNotification(signer, envelope, message, baseUrl, emailCfg);
       } catch (err) {
-        console.error(`Failed to send reply to ${signer.email}:`, err);
+        // Provider errors can contain recipient addresses; log only the internal ID.
+        console.error(`Failed to send reply for signer ${signer.id}`);
       }
     }
 
@@ -847,9 +938,7 @@ export async function registerRoutes(
     const signerAnnotations = await storage.getAnnotationsByEnvelopeAndSigner(envelope.id, signer.id);
     const fixedTextAnnotations = (await storage.getAnnotationsByEnvelope(envelope.id))
       .filter((annotation) => annotation.type === "text");
-    const initialedPages = signerAnnotations
-      .filter(a => a.type === "initial" && a.value !== null)
-      .map(a => a.pageNumber);
+    const initialedPages = completedInitialPages(signerAnnotations, envelope.totalPages);
 
     const placedFields = Array.from(
       new Map([...signerAnnotations, ...fixedTextAnnotations].map((annotation) => [annotation.id, annotation])).values(),
@@ -875,6 +964,7 @@ export async function registerRoutes(
         status: envelope.status,
         totalPages: envelope.totalPages,
         signaturePlacementMode: envelope.signaturePlacementMode,
+        signedPdfUrl: envelope.signedPdfUrl ? `/api/sign/${req.params.token}/download` : null,
       },
       signer: {
         id: signer.id,
@@ -888,6 +978,12 @@ export async function registerRoutes(
       totalPages: envelope.totalPages,
       initialed: Array.from(new Set(initialedPages)),
       placedFields,
+      signingFlow: signingFlow(signerAnnotations, envelope.totalPages),
+      allSignersSigned: envelope.signers.length > 0 && envelope.signers.every(s => !!s.signedAt),
+      signerProgress: {
+        signed: envelope.signers.filter(s => !!s.signedAt).length,
+        total: envelope.signers.length,
+      },
     });
   }));
 
@@ -951,19 +1047,35 @@ export async function registerRoutes(
     if (signer.signedAt) return res.status(400).json({ message: "Already signed" });
 
     const { pageNumber } = req.body;
-    if (!pageNumber || typeof pageNumber !== "number") {
+    const envelope = await storage.getEnvelope(signer.envelopeId);
+    if (!envelope) return res.status(404).json({ message: "Envelope not found" });
+    if (!["sent", "viewed", "queried"].includes(envelope.status)) {
+      return res.status(409).json({ message: "This document is not available for signing." });
+    }
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > envelope.totalPages) {
       return res.status(400).json({ message: "Page number is required" });
     }
 
-    const allAnnotations = await storage.getAnnotationsByEnvelope(signer.envelopeId);
-    const placedInitial = allAnnotations.find(
+    await db.transaction(async (tx) => {
+    const locked = await storage.getEnvelopeForUpdate(signer.envelopeId, tx);
+    const currentSigner = (await storage.getSignersByEnvelope(signer.envelopeId, tx)).find(s => s.id === signer.id);
+    if (!locked || !["sent", "viewed", "queried"].includes(locked.status) || !currentSigner || currentSigner.signedAt) {
+      throw Object.assign(new Error("This document is no longer available for initials."), { status: 409 });
+    }
+    const allAnnotations = await storage.getAnnotationsByEnvelope(signer.envelopeId, tx);
+    const signerFields = allAnnotations.filter(a => a.signerId === signer.id);
+    const completed = completedInitialPages(signerFields, envelope.totalPages);
+    if (Array.from({ length: pageNumber - 1 }, (_, i) => i + 1).some(p => !completed.includes(p))) {
+      throw Object.assign(new Error("Please review the preceding pages first."), { status: 400 });
+    }
+    const placedInitials = allAnnotations.filter(
       a => a.placed && a.type === "initial" && a.pageNumber === pageNumber && a.signerId === signer.id
     );
 
     const initials = signer.fullName.split(" ").map(n => n[0]).join("").toUpperCase();
 
-    if (placedInitial) {
-      await storage.updateAnnotation(placedInitial.id, { value: initials });
+    if (placedInitials.length) {
+      for (const field of placedInitials) await storage.updateAnnotation(field.id, { value: initials }, tx);
     } else {
       await storage.createAnnotation({
         envelopeId: signer.envelopeId,
@@ -974,7 +1086,7 @@ export async function registerRoutes(
         type: "initial",
         value: initials,
         placed: true,
-      });
+      }, tx);
     }
 
     await storage.createAuditEvent({
@@ -983,10 +1095,11 @@ export async function registerRoutes(
       actorEmail: signer.email,
       ipAddress: req.ip || null,
       metadata: null,
+    }, tx);
     });
 
     const existingAnnotations = await storage.getAnnotationsByEnvelopeAndSigner(signer.envelopeId, signer.id);
-    const initialedPages = Array.from(new Set(existingAnnotations.filter(a => a.type === "initial").map(a => a.pageNumber)));
+    const initialedPages = completedInitialPages(existingAnnotations, envelope.totalPages);
 
     res.json({ success: true, initialed: initialedPages });
   }));
@@ -1064,11 +1177,11 @@ export async function registerRoutes(
     if (!envelope) return res.status(404).json({ message: "Envelope not found" });
 
     const existingAnnotations = await storage.getAnnotationsByEnvelopeAndSigner(envelope.id, signer.id);
-    const initialedPages = new Set(existingAnnotations.filter(a => a.type === "initial").map(a => a.pageNumber));
-
-    if (initialedPages.size < envelope.totalPages) {
-      return res.status(400).json({ message: `Please initial all ${envelope.totalPages} pages before signing.` });
+    if (!["sent", "viewed", "queried"].includes(envelope.status)) {
+      return res.status(409).json({ message: "This document is not available for signing." });
     }
+    const consentError = signingConsentError(existingAnnotations, envelope.totalPages, req.body);
+    if (consentError) return res.status(400).json({ message: consentError });
 
     const allEnvelopeAnnotations = await storage.getAnnotationsByEnvelope(envelope.id);
     // Multi-occurrence anchors (v1.5) can create several placed signature
@@ -1081,10 +1194,33 @@ export async function registerRoutes(
     );
 
     const txResult = await db.transaction(async (tx) => {
+      // Serialize review evidence with signing and concurrent recipient completion.
+      const locked = await storage.getEnvelopeForUpdate(envelope.id, tx);
+      if (!locked || !["sent", "viewed", "queried"].includes(locked.status)) {
+        throw Object.assign(new Error("This document is no longer available for signing."), { status: 409 });
+      }
       const claimed = await storage.atomicClaimSign(signer.id, tx);
       if (!claimed) {
         throw new Error("ALREADY_SIGNED");
       }
+      const finalInitials = existingAnnotations.filter(a =>
+        a.placed && a.type === "initial" && a.pageNumber === envelope.totalPages && !a.value?.trim());
+      for (const field of finalInitials) {
+        await storage.updateAnnotation(field.id, {
+          value: signer.fullName.trim().split(/\s+/).map(n => n[0]).join("").toUpperCase(),
+        }, tx);
+      }
+      await storage.createAuditEvent({
+        envelopeId: envelope.id,
+        eventType: "Final page acknowledged with signature",
+        actorEmail: signer.email,
+        ipAddress: req.ip || null,
+        metadata: JSON.stringify({
+          pageNumber: envelope.totalPages,
+          combinedInitialFieldIds: finalInitials.map(f => f.id),
+          explicitConsent: req.body?.acknowledgeFinalPage === true,
+        }),
+      }, tx);
 
       const signDateStr = new Date().toLocaleDateString("en-GB", {
         day: "2-digit",
@@ -1093,12 +1229,12 @@ export async function registerRoutes(
       });
 
       for (const dateField of placedDateFields) {
-        await storage.updateAnnotation(dateField.id, { value: signDateStr });
+        await storage.updateAnnotation(dateField.id, { value: signDateStr }, tx);
       }
 
       if (placedSignatures.length > 0) {
         for (const sig of placedSignatures) {
-          await storage.updateAnnotation(sig.id, { value: signer.fullName });
+          await storage.updateAnnotation(sig.id, { value: signer.fullName }, tx);
         }
       } else {
         await storage.createAnnotation({

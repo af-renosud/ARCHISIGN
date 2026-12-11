@@ -193,11 +193,13 @@ async function downloadSignedPdf(accessToken: string): Promise<Buffer> {
  */
 async function extractAllText(buf: Buffer): Promise<string> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const doc = await pdfjs.getDocument({
+  // pdfjs-dist 6 removed PDFDocumentProxy.destroy(); clean up via the loading task.
+  const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(buf),
     isEvalSupported: false,
     useSystemFonts: true,
-  }).promise;
+  });
+  const doc = await loadingTask.promise;
   let text = "";
   try {
     for (let p = 1; p <= doc.numPages; p++) {
@@ -209,7 +211,7 @@ async function extractAllText(buf: Buffer): Promise<string> {
       page.cleanup();
     }
   } finally {
-    await doc.destroy();
+    await loadingTask.destroy();
   }
   return text.replace(/\s+/g, " ");
 }

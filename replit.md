@@ -2,21 +2,23 @@
 
 Internal tool for a French architecture firm (Maître d'Œuvre) handling external sign-offs (clients, contractors, partners) on architectural plans and contracts. Tokenised + OTP signing, Gmail integration, full audit trail, ArchiDoc / Architrak v1.x wire contract for inter-app integration.
 
-Companion specs (authoritative — do not restate here):
+Companion references (avoid duplicating their detail here):
 - `ARCHISIGN_ARCHITECTURE.md` — engineering standards, service boundaries, AI-agent directives
 - `ARCHITECTURE.md` — system architecture, schema, API
 - `docs/INTER_APP_CONTRACT_v1.0.md` — frozen Inter-App Wire Contract (v1.0 + revs); contract is law for `/api/v1/*`
 
+For implementation details and dependency versions, check current source and `package-lock.json`: architecture documents can lag the code. Engineering standards remain constraints, not a claim that every existing file complies.
+
 ## Stack
-- **Runtime**: Node 20, PostgreSQL 16 (Replit-hosted)
-- **Frontend**: React 18 + Vite 7 + Tailwind 3 + Shadcn (Radix) + wouter + TanStack Query 5 + react-hook-form + zod
+- **Runtime**: Node 22 (>=22.13 required by patched PDF.js), PostgreSQL 16 (Replit-hosted)
+- **Frontend**: React 18 + Vite 7 + Tailwind 4 (Vite plugin, legacy config loaded with `@config`) + Shadcn (Radix) + wouter + TanStack Query 5 + react-hook-form + zod
 - **Backend**: Express 5 + TypeScript (tsx in dev, esbuild bundle to `dist/index.cjs` in prod)
-- **DB**: Drizzle ORM 0.39 over `pg` (no Neon HTTP driver — direct Postgres)
-- **PDF**: `pdf-lib` + `@pdf-lib/fontkit` (server stamp); `pdfjs-dist` 5 (client canvas render)
+- **DB**: Drizzle ORM 0.45 over `pg` (no Neon HTTP driver — direct Postgres)
+- **PDF**: `pdf-lib` + `@pdf-lib/fontkit` (server stamp); `pdfjs-dist` 6 (client canvas render)
 - **File Storage**: Replit Object Storage (GCS-backed) via `@google-cloud/storage`; client uploads via Uppy
 - **Email**: Gmail API (`googleapis`, lazy-loaded) through Replit Google Mail connector
 - **Auth**: Google Workspace OAuth 2.0 (`openid-client` + `passport`, lazy OIDC discovery) for admin; token + OTP for external signers
-- **Tests**: Node test runner suites under `server/**/__tests__/*.test.ts` (~170 tests) + Playwright (`tests/e2e`)
+- **Tests**: Node test runner suites under `server/**/__tests__/*.test.ts` + Playwright (`tests/e2e`); avoid hard-coded test counts
 
 ## Commands
 | Command            | Purpose                                                |
@@ -26,18 +28,60 @@ Companion specs (authoritative — do not restate here):
 | `npm run start`    | Prod server: `node dist/index.cjs`                     |
 | `npm run check`    | `tsc` typecheck                                        |
 | `npm run db:push`  | `drizzle-kit push` — push schema to DB (no migrations) |
-| `./scripts/run-node-tests.sh` | Run every Node-level suite; also invoked by `scripts/post-merge.sh` so pre-deploy fails if any suite fails |
+| `./scripts/run-node-tests.sh` | Run all server Node test suites; also invoked by `scripts/post-merge.sh` |
+| `npx playwright test` | Run browser suites against an already-running test server; see testing guidance below |
+| `./scripts/pre-publish-check.sh` | Full pre-publish gate (typecheck, build, Node tests, Playwright with its own test server) |
 
-Workflow `Start application` runs `npm run dev`. Deployment target is **Reserved VM** (port 5000 → 80); prod boot is optimized (~0.5s to first response — port binds first, `GET /health` is instant/no-DB, heavy deps lazy).
+Workflow `Start application` runs `npm run dev`. `.replit` configures deployment target `gce` (Reserved VM), `npm run build`, and `node ./dist/index.cjs` (port 5000 → 80). The port binds before route setup; `GET /health` is DB-free and is not a database-readiness check.
+
+### Testing and reconciliation
+- Run `npm run check`, `./scripts/run-node-tests.sh`, and relevant browser suites for code changes.
+- `playwright.config.ts` does not start a server. Set `E2E_BASE_URL` to the test server; on NixOS, use `E2E_CHROMIUM_PATH=$(which chromium)` for the system browser.
+- Admin browser tests need a dedicated development/test server with `E2E_AUTH_BYPASS=1`; disable scheduled jobs with `ARCHISIGN_DISABLE_SCHEDULERS=1`. These tests can write data: do not target production.
+- `scripts/post-merge.sh` installs dependencies, pushes the schema, then runs Node tests. It does **not** run TypeScript or Playwright checks.
+- The configured deployment build does **not** run the test suites automatically. Post-merge checks are not a pre-deployment test gate; use the pre-publish gate below.
+
+### Pre-publish checks
+`./scripts/pre-publish-check.sh` is the pre-publish gate (also the `pre-publish` validation step). In order, it runs typecheck, production build, all server Node tests, then the full Playwright suite. The browser suite runs against a test server the script starts and stops on `E2E_PORT` (default 5055), with auth bypass on, schedulers off and a throwaway partner API key. It stops at the first failure and prints GO / NO-GO with per-step timings; logs go to `generated-artifacts/pre-publish/`. It refuses to run in production.
+
+When the user types `run pre-publish checks` in the Agent chat:
+1. Run the gate script.
+2. Run the dependency audit, the code-security (SAST) scan and the personal-data (HoundDog) scan.
+3. Report one combined GO / NO-GO: GO only if the gate passes and no scan reports a critical or high finding.
+
+If the user also asks, run `run pre-deployment audits` (below) afterwards. Never publish as part of this command.
+
+**GitHub CI:** `.github/workflows/ci.yml` (repo `af-renosud/ARCHISIGN`) runs the same gate on every push and pull request. It uses a throwaway Postgres 16 service, adds `npm audit --omit=dev --audit-level=high`, and uploads logs and screenshots on failure. Results are in the repo's **Actions** tab ("Pre-publish checks"). It uses no real secrets. The Replit GitHub connection lacks the `workflow` permission, so changes to `.github/workflows/*` must be committed by a person (GitHub web editor or an authorised push), not pushed by the agent.
+
+**Test sandbox:** `ARCHISIGN_TEST_SANDBOX=1` (honoured only when `NODE_ENV` is development/test) stores files under `ARCHISIGN_TEST_STORAGE_DIR` (default `generated-artifacts/test-sandbox`) instead of Object Storage. It also records outgoing emails to `outbox.jsonl` (recipient and subject only) instead of sending them via Gmail. The gate enables it for its test server, so browser tests never send real email.
+
+### Pre-deployment audit chat commands
+The three audit prompts live in `client/src/pages/pre-deployment.tsx` (Settings → Pre-Deployment Checks). When the user types one of these commands in the Agent chat, read the matching constant from that file and execute it as the full instruction (do not paraphrase from memory; the file is the source of truth):
+
+| Chat command | Prompt executed |
+|--------------|-----------------|
+| `run database audit` | `DATABASE_AUDIT_PROMPT` |
+| `run application audit` | `APPLICATION_AUDIT_PROMPT` |
+| `run data persistence audit` | `DATA_PERSISTENCE_AUDIT_PROMPT` |
+| `run pre-deployment audits` | All three, in that order, then one combined GO / NO-GO summary |
+| `update audit prompts` | `REGEN_INSTRUCTION` — rewrite the three prompts (and the card summaries) to match the current code |
+
+Audits are read-only against production; ask before any destructive or schema-changing action.
+
+### Design preview artifact
+- `artifacts/mockup-sandbox/` is the separate **Document view design proposals** artifact, with its own dependencies and managed workflow `artifacts/mockup-sandbox: Component Preview Server`.
+- Its preview is `/__mockup/` on local port 23636. Mockups use demo data and are not the production application.
+- `docs/design/document-view-review.md` records the design exploration; its checks and limitations describe that review, not current application health.
 
 ## Non-obvious layout pointers
-- `server/routes.ts` — admin + signer-token routes; keep under ~1,000 lines (split new route families into `server/routes/*.ts` with injectable `build*Handler` factories, e.g. `resend.ts`, `continuation.ts`)
+- `server/routes.ts` — admin + signer-token routes; currently exceeds the architecture's 1,000-line target. Put new route families in `server/routes/*.ts` with injectable `build*Handler` factories, e.g. `resend.ts`, `continuation.ts`
 - `server/routes/v1*.ts` — wire-contract endpoints (apiKeyAuth + rateLimit on router)
 - `server/services/PdfService.ts` — pdf-lib stamping; **authoritative coordinate system**
 - `server/utils/ssrfGuard.ts` — `safeFetch`/`assertSafeUrl` for ALL outbound URL fetches (pinned DNS, redirects disabled)
 - `server/replit_integrations/` — generated wrappers (auth, object_storage); don't hand-edit
 - `shared/schema.ts` — Drizzle tables + Zod schemas (single source of truth for DB shape)
 - `scripts/post-merge.sh` — post-merge reconciliation hook
+- `client/src/components/pdf-reader.tsx` — on-demand admin PDF reader; preserve compact document access rather than a permanently dominant viewer. Keep PDF.js library and worker on matching compatibility (`legacy`) builds.
 
 ## Database
 - Driver: `pg` + Drizzle. Schema push via `npm run db:push` — **no migration files; never create a `migrations/` folder**
@@ -48,22 +92,23 @@ Workflow `Start application` runs `npm run dev`. Deployment target is **Reserved
 Authoritative spec: `docs/INTER_APP_CONTRACT_v1.0.md` (includes v1.3 contacts channel, v1.4 email-rendering rev). Do not change `/api/v1/*` request/response shapes without a contract rev.
 - API keys: `apiKeyAuth` resolves `X-API-KEY` against CSV in `ARCHIDOC_API_KEY` / `ARCHITRAK_API_KEY` → `req.apiKeyAuth = {tenant, keyHash}`
 - Rate limits are per-(tenant, family) token buckets; contacts endpoints are archidoc-tenant-only
-- All outbound webhooks go through `EventDispatcher.emitEvent` (idempotent ledger, v1+v2 dual-emit gated by `ARCHISIGN_WEBHOOK_V2_TENANTS`)
+- All outbound webhooks go through `EventDispatcher.emitEvent` (idempotent ledger). V2 dual-emit defaults on; `ARCHISIGN_WEBHOOK_V2_TENANTS`, when set, overrides this with a legacy allowlist. Otherwise `ARCHISIGN_WEBHOOK_V2_DISABLED_TENANTS` supplies opt-outs.
 - Schedulers (`server/jobs/scheduler.ts`): hourly `expirySweep`, daily `integrityCheck`; disable with `ARCHISIGN_DISABLE_SCHEDULERS=1` in tests/CI
 
 ## Authentication & Authorization
 - **Admin**: Google Workspace OAuth 2.0 via `server/services/GoogleAuthService.ts`; OIDC discovery is lazy (first `/api/login`), memoized 1h
 - The `hd` claim is re-checked server-side from the signed ID token — never trust the URL param; `email_verified` required
 - Domain rule: session email must end in `@<ARCHISIGN_ALLOWED_EMAIL_DOMAIN>` (default `renosud.com`); `ADMIN_EMAILS` (CSV) further narrows; denial destroys session + audits
-- All `/api/*` protected EXCEPT `/api/sign/:token/*`, `/api/v1/*`, and the OAuth handshake routes
-- `E2E_AUTH_BYPASS=1` (dev/test only) skips the domain check
+- The admin guard protects `/api/*` and `/uploads`; signer-token routes, `/api/v1/*`, and OAuth handshake routes use their own access rules
+- `/api/v1/envelopes/:envelopeId/signed-pdf-fetch` is intentionally mounted before the API-key router and uses signed-URL validation instead of an API key
+- `E2E_AUTH_BYPASS=1` (development/test only) injects a synthetic authenticated admin and skips the domain check; never enable it for normal use
 - Sessions: connect-pg-simple, 7-day TTL, `SESSION_SECRET` required
 
 ## Environment Variables & Secrets
 | Variable                                | Type   | Required    | Description                                                                 |
 |-----------------------------------------|--------|-------------|-----------------------------------------------------------------------------|
-| DATABASE_URL                            | env    | Yes         | PostgreSQL connection string (auto-provided)                                |
-| ARCHIDOC_API_KEY                        | secret | Yes         | CSV of API keys for ArchiDoc tenant                                         |
+| DATABASE_URL                            | secret | Yes         | PostgreSQL connection string; never log its value                          |
+| ARCHIDOC_API_KEY                        | secret | For ArchiDoc API | CSV of API keys for ArchiDoc tenant                                    |
 | ARCHITRAK_API_KEY                       | secret | No          | CSV of API keys for Architrak tenant                                        |
 | ARCHISIGN_WEBHOOK_SECRET                | secret | No          | HMAC secret for v1+v2 webhook payload signing                               |
 | ARCHISIGN_WEBHOOK_V2_TENANTS            | env    | No (legacy) | CSV or JSON-map allowlist override; when set, ONLY listed tenants get v2    |
@@ -71,9 +116,10 @@ Authoritative spec: `docs/INTER_APP_CONTRACT_v1.0.md` (includes v1.3 contacts ch
 | ARCHISIGN_SIGNED_URL_SECRET             | secret | No          | HMAC secret for /signed-pdf-fetch URLs; falls back to `ARCHISIGN_WEBHOOK_SECRET` |
 | ARCHISIGN_RETENTION_REMEDIATION_CONTACT | env    | No          | Email returned in 410 retention_breach + retention_breach event body        |
 | ARCHISIGN_DISABLE_SCHEDULERS            | env    | No          | Set to `1` to disable expirySweep + integrityCheck (test/CI)                |
+| ARCHISIGN_TEST_SANDBOX                  | env    | No          | Test/CI only: local files + recorded (unsent) emails; ignored in production |
 | ARCHISIGN_ALLOWED_EMAIL_DOMAIN          | env    | No          | Email domain admin sign-in is restricted to (default `renosud.com`)         |
 | ADMIN_EMAILS                            | env    | No          | CSV allowlist of admin emails (further narrowing on top of the domain rule) |
-| SESSION_SECRET                          | secret | Auto        | Express session secret                                                      |
+| SESSION_SECRET                          | secret | Yes         | Express session secret                                                      |
 | DEFAULT_OBJECT_STORAGE_BUCKET_ID        | secret | Auto        | Object Storage bucket ID                                                    |
 | PRIVATE_OBJECT_DIR                      | secret | Auto        | Object Storage private directory path                                       |
 | PUBLIC_OBJECT_SEARCH_PATHS              | secret | Auto        | Object Storage public search paths                                          |
@@ -88,7 +134,7 @@ Authoritative spec: `docs/INTER_APP_CONTRACT_v1.0.md` (includes v1.3 contacts ch
 - **`PdfService.stampSignedPdf` is the authoritative coordinate system.** Any client-side preview (e.g. `LockedPageView`) must project from the same PDF-point geometry — never re-derive from CSS pixels.
 - **All outbound webhooks must go through `EventDispatcher.emitEvent`** — never call HTTP directly; the ledger and v2 dual-emit depend on it.
 - **All outbound URL fetches (user-supplied URLs) must go through `server/utils/ssrfGuard.ts`** — never raw `fetch`.
-- **`/api/v1/*` is API-key auth only** — never wrap it in the admin OAuth middleware.
+- **`/api/v1/*` must not use admin OAuth middleware.** Router endpoints use API-key auth; the signed-PDF-fetch route is the deliberate signed-URL exception.
 - **No PDF/crypto/email logic in route handlers** — services only; routes use `asyncHandler` + `validateId`; DB via `IStorage` (direct `db` only for transactions).
 - **Object Storage filename inputs**: validate `..` / `/` rejection on any new endpoint that accepts a filename; layout `<prefix>/uploads/` + `<prefix>/backups/`.
 - **Keep boot fast**: port binds before route setup; no awaited network calls (OIDC discovery, googleapis) on the boot path; `GET /health` must stay instant and DB-free.

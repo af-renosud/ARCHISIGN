@@ -232,7 +232,7 @@ export default function EnvelopeFieldEditor() {
     enabled: !!id,
   });
 
-  const { data: existingAnnotations } = useQuery<Annotation[]>({
+  const { data: existingAnnotations, isFetching: annotationsFetching } = useQuery<Annotation[]>({
     queryKey: ["/api/envelopes", id, "annotations"],
     queryFn: async () => {
       const res = await fetch(`/api/envelopes/${id}/annotations`);
@@ -245,7 +245,9 @@ export default function EnvelopeFieldEditor() {
   const totalPages = envelope?.totalPages ?? 1;
 
   useEffect(() => {
-    if (existingAnnotations && !loaded) {
+    // Wait for any in-flight refetch: after a save the cache still holds the
+    // pre-save rows, and loading those would bring back deleted annotation ids.
+    if (existingAnnotations && !loaded && !annotationsFetching) {
       const placedOnes = existingAnnotations
         .filter((a) => a.placed)
         .map((a) => ({
@@ -260,6 +262,11 @@ export default function EnvelopeFieldEditor() {
           value: a.type === "text" ? (a.value ?? "") : undefined,
         }));
       setFields(placedOnes);
+      // Server reloads replace annotation ids. History captured before the
+      // reload would restore stale ids, so start a fresh history here.
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedFieldIndex(null);
       setLoaded(true);
       // If reopening an envelope with prior placements, unlock everything they've already touched.
       if (placedOnes.length > 0) {
@@ -267,14 +274,32 @@ export default function EnvelopeFieldEditor() {
         setMaxUnlockedPage(maxPlaced);
       }
     }
-  }, [existingAnnotations, loaded]);
+  }, [existingAnnotations, loaded, annotationsFetching]);
 
   useEffect(() => {
-    if (envelope?.signers?.length && !selectedSignerId) {
-      setSelectedSignerId(envelope.signers[0].id);
-      setExpandedSigners(new Set([envelope.signers[0].id]));
+    const signers = envelope?.signers;
+    if (!signers?.length) return;
+    // Signers can be added or removed on a draft. If the selected signer was
+    // removed, fall back to the first remaining signer.
+    if (!selectedSignerId || !signers.some((s) => s.id === selectedSignerId)) {
+      setSelectedSignerId(signers[0].id);
+      setExpandedSigners(new Set([signers[0].id]));
     }
   }, [envelope, selectedSignerId]);
+
+  // Fields for a removed signer were cascade-deleted on the server. Drop them
+  // locally too (with history, which may reference them) so a later save does
+  // not try to update or recreate fields for a signer that no longer exists.
+  useEffect(() => {
+    const signers = envelope?.signers;
+    if (!signers || !loaded) return;
+    const signerIds = new Set(signers.map((s) => s.id));
+    if (fields.every((f) => signerIds.has(f.signerId))) return;
+    setFields(fields.filter((f) => signerIds.has(f.signerId)));
+    setUndoStack([]);
+    setRedoStack([]);
+    setSelectedFieldIndex(null);
+  }, [envelope?.signers, loaded, fields]);
 
   useEffect(() => {
     if (envelope?.signaturePlacementMode) {
@@ -336,17 +361,23 @@ export default function EnvelopeFieldEditor() {
   });
 
   const persistFields = async () => {
-    const toDelete = (existingAnnotations || [])
-      .filter((a) => a.placed)
-      .filter((a) => !fields.some((f) => f.id === a.id));
+    // Compare against the server's current annotations rather than the cached
+    // query, which can be stale after a partial or concurrent save.
+    const currentRes = await fetch(`/api/envelopes/${id}/annotations`);
+    if (!currentRes.ok) {
+      throw new Error(`${currentRes.status}: ${(await currentRes.text()) || currentRes.statusText}`);
+    }
+    const serverAnnotations = ((await currentRes.json()) as Annotation[]).filter((a) => a.placed);
+    const serverById = new Map(serverAnnotations.map((annotation) => [annotation.id, annotation]));
+
+    const toDelete = serverAnnotations.filter((a) => !fields.some((f) => f.id === a.id));
     for (const ann of toDelete) {
       await apiRequest("DELETE", `/api/envelopes/${id}/annotations/${ann.id}`);
     }
     for (const field of fields) {
-      if (field.id && !field.isNew) {
-        const original = (existingAnnotations || []).find((annotation) => annotation.id === field.id);
+      const original = field.id && !field.isNew ? serverById.get(field.id) : undefined;
+      if (original) {
         const changed =
-          !original ||
           original.pageNumber !== field.pageNumber ||
           Math.abs(original.xPos - field.xPos) > 0.000001 ||
           Math.abs(original.yPos - field.yPos) > 0.000001 ||
@@ -363,6 +394,8 @@ export default function EnvelopeFieldEditor() {
           ...(field.type === "text" ? { value: field.value } : {}),
         });
       } else {
+        // New field, or a field restored from history whose server row no
+        // longer exists: recreate it instead of updating a missing id.
         await apiRequest("POST", `/api/envelopes/${id}/annotations`, {
           signerId: field.signerId,
           pageNumber: field.pageNumber,
@@ -483,6 +516,7 @@ export default function EnvelopeFieldEditor() {
       toast({ title: "Fields saved", description: "Annotation placements have been saved." });
     },
     onError: (err: Error) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
       toast({ title: "Save failed", description: err.message, variant: "destructive" });
     },
   });

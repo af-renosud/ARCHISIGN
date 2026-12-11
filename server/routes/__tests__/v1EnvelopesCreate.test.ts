@@ -6,6 +6,8 @@ import { storage } from "../../storage";
 import { db } from "../../db";
 import { ContactService } from "../../services/ContactService";
 import { buildV1EnvelopesRouter } from "../v1Envelopes";
+import { objectStorageClient } from "../../replit_integrations/object_storage/objectStorage";
+import { placementReviewBlock } from "../../services/PlacementReviewService";
 
 const ARCHIDOC_KEY = "archidoc-test-key";
 const ARCHITRAK_KEY = "architrak-test-key";
@@ -19,6 +21,7 @@ const PATCHED_STORAGE_KEYS = [
   "createAnnotation",
   "createAuditEvent",
   "getEnvelope",
+  "getSignersByEnvelope",
   "atomicClaimEnvelopeSend",
 ] as const;
 
@@ -58,6 +61,9 @@ function installFakeStorage() {
         ? { ...envelope, signers: [], communicationLogs: [], auditEvents: [] }
         : undefined;
     },
+    async getSignersByEnvelope(_id: number) {
+      return [];
+    },
     async atomicClaimEnvelopeSend(id: number, at: Date) {
       const index = createdEnvelopes.findIndex((row) => row.id === id && row.status === "draft");
       if (index === -1) return null;
@@ -88,6 +94,13 @@ function restoreStorage() {
 before(async () => {
   process.env.ARCHIDOC_API_KEY = ARCHIDOC_KEY;
   process.env.ARCHITRAK_API_KEY = ARCHITRAK_KEY;
+  // Never upload synthetic test PDFs to real App Storage.
+  originals["objectStorageClient.bucket"] = objectStorageClient.bucket;
+  originals["PRIVATE_OBJECT_DIR"] = process.env.PRIVATE_OBJECT_DIR;
+  process.env.PRIVATE_OBJECT_DIR = "/isolated-test-bucket/private";
+  (objectStorageClient as any).bucket = () => ({
+    file: () => ({ save: async () => {}, delete: async () => {} }),
+  });
   installFakeStorage();
   const app = express();
   app.use(express.json({ limit: "25mb" }));
@@ -103,6 +116,9 @@ before(async () => {
 
 after(async () => {
   restoreStorage();
+  objectStorageClient.bucket = originals["objectStorageClient.bucket"];
+  if (originals["PRIVATE_OBJECT_DIR"] === undefined) delete process.env.PRIVATE_OBJECT_DIR;
+  else process.env.PRIVATE_OBJECT_DIR = originals["PRIVATE_OBJECT_DIR"];
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -156,6 +172,61 @@ const baseRequest = {
   signerName: "Signer One",
   pdfUrl: "https://example.com/doc.pdf",
 };
+
+test("ArchiDoc: appended unrotated approval page resolves after varied drawing pages without name inference or dispatch", async () => {
+  const { PDFDocument, StandardFonts, degrees } = await import("pdf-lib");
+  const anchor = "{{SIGN_CLIENT_1}}";
+  for (const variant of ["landscape", "rotated", "large", "image-only"] as const) {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const drawing = doc.addPage(variant === "large" ? [2384, 3370] : [842, 595]);
+    if (variant === "rotated") drawing.setRotation(degrees(90));
+    if (variant === "image-only") {
+      const png = await doc.embedPng(Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+        "base64",
+      ));
+      drawing.drawImage(png, { x: 40, y: 40, width: 700, height: 480 });
+    } else {
+      drawing.drawRectangle({ x: 40, y: 40, width: 700, height: 480, borderWidth: 1 });
+      drawing.drawText("SYNTHETIC DRAWING - no recipient identity", { x: 50, y: 540, font, size: 12 });
+    }
+    const approval = doc.addPage([595.28, 841.89]);
+    approval.drawText("Approval - Example Project - Drawing A revision 1", { x: 72, y: 760, font, size: 12 });
+    approval.drawText("Approve the layout shown on the preceding drawing.", { x: 72, y: 720, font, size: 12 });
+    approval.drawText("Example Client", { x: 72, y: 680, font, size: 12 });
+    approval.drawText("Reserved signing area", { x: 72, y: 300, font, size: 12 });
+    approval.drawRectangle({ x: 72, y: 194, width: 260, height: 96, borderWidth: 0.5 });
+    approval.drawText(anchor, { x: 72, y: 180, font, size: 10, opacity: 0 });
+    const response = await create({
+      subject: `Synthetic ${variant} drawing`,
+      pdfBase64: Buffer.from(await doc.save()).toString("base64"),
+      signers: [{
+        email: "client@example.com", fullName: "Example Client", anchor,
+        anchorOffset: { x: 0, y: 14 }, size: { width: 260, height: 96 },
+      }],
+      autoPlaceInitials: false,
+    });
+    assert.equal(response.status, 201, variant);
+    assert.equal(response.body.placementReview.state, "ready", variant);
+    assert.equal(response.body.placementReview.automaticSendAllowed, true, variant);
+    assert.equal(response.body.warnings, undefined, variant);
+    assert.ok(response.body.placementReview.reasons.some((r: any) => r.code === "signer_specific_anchors_resolved"));
+    assert.ok(!response.body.placementReview.reasons.some((r: any) => r.code.startsWith("signer_name")));
+    const envelope = createdEnvelopes.at(-1);
+    assert.equal(envelope.totalPages, 2);
+    assert.equal(envelope.signaturePlacementMode, "admin_placed");
+    assert.equal(placementReviewBlock(envelope), null);
+    const field = createdAnnotations.at(-1);
+    assert.equal(field.type, "signature");
+    assert.equal(field.pageNumber, 2);
+    assert.ok(Math.abs(field.xPos - 72 / 595.28) < 0.00001);
+    assert.ok(Math.abs(field.yPos - (1 - 290 / 841.89)) < 0.00001);
+    assert.ok(Math.abs(field.width - 260 / 595.28) < 0.00001);
+    assert.ok(Math.abs(field.height - 96 / 841.89) < 0.00001);
+    assert.equal(apiSendClaims, 0);
+  }
+});
 
 test("v1 create: non-empty body persists trimmed message on the envelope", async () => {
   const r = await create({ ...baseRequest, body: "  Please review and sign.  " });

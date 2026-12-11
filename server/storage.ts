@@ -34,6 +34,8 @@ export interface IStorage {
   getSignerByToken(token: string): Promise<Signer | undefined>;
   getSignersByEnvelope(envelopeId: number, executor?: DbExecutor): Promise<Signer[]>;
   updateSigner(id: number, data: Partial<Signer>, executor?: DbExecutor): Promise<Signer | undefined>;
+  /** Deletes a signer; their annotations cascade-delete with them. */
+  deleteSigner(id: number, executor?: DbExecutor): Promise<void>;
   atomicClaimSign(signerId: number, executor?: DbExecutor): Promise<Signer | undefined>;
   atomicClaimResendDelivery(signerId: number, claimId: string): Promise<Signer | undefined>;
   refreshResendDeliveryClaim(signerId: number, claimId: string): Promise<boolean>;
@@ -196,6 +198,10 @@ export class DatabaseStorage implements IStorage {
   async updateSigner(id: number, data: Partial<Signer>, executor: DbExecutor = db): Promise<Signer | undefined> {
     const [updated] = await executor.update(signers).set(data).where(eq(signers.id, id)).returning();
     return updated;
+  }
+
+  async deleteSigner(id: number, executor: DbExecutor = db): Promise<void> {
+    await executor.delete(signers).where(eq(signers.id, id));
   }
 
   async atomicClaimSign(signerId: number, executor: DbExecutor = db): Promise<Signer | undefined> {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { loadDashboardScroll, saveDashboardScroll } from "@/lib/dashboard-navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -52,6 +53,9 @@ function loadStoredStatuses(): StatusKey[] {
   }
 }
 
+const DENSE_HEAD = "h-8 px-3 text-xs";
+const DENSE_CELL = "px-3 py-1.5";
+
 export default function Dashboard() {
   const [, navigate] = useLocation();
   const search = useSearch();
@@ -62,9 +66,19 @@ export default function Dashboard() {
     rawStatusParam && (ALL_STATUSES as readonly string[]).includes(rawStatusParam)
       ? (rawStatusParam as StatusKey)
       : null;
-  const [projectSearch, setProjectSearch] = useState("");
-  const [partnerSearch, setPartnerSearch] = useState("");
-  const [generalSearch, setGeneralSearch] = useState("");
+  const params = new URLSearchParams(search);
+  const projectSearch = params.get("project") || "";
+  const partnerSearch = params.get("partner") || "";
+  const generalSearch = params.get("q") || "";
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const restoredUrl = useRef<string | null>(null);
+  const listUrl = search ? `/?${search}` : "/";
+  function setSearchField(key: string, value: string) {
+    const next = new URLSearchParams(search);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    navigate(next.size ? `/?${next}` : "/", { replace: true });
+  }
   // The user's own (persisted) selection. A ?status= link never touches this;
   // it only overrides the *displayed* filter via `selectedStatuses` below, so
   // Back/Forward or removing the param returns to the stored selection intact.
@@ -82,12 +96,21 @@ export default function Dashboard() {
 
   // What the dashboard actually displays — derived synchronously, so the URL
   // and the visible filter can never disagree, even transiently.
-  const selectedStatuses: StatusKey[] = statusParam ? [statusParam] : storedStatuses;
+  const selectedStatuses: StatusKey[] = statusParam ? [statusParam]
+    : params.has("statuses")
+      ? ALL_STATUSES.filter(status => params.get("statuses")!.split(",").includes(status))
+      : storedStatuses;
 
-  // Any filter change made from the dashboard UI takes over from the URL
-  // param: clear it and persist the new selection as the user's own.
-  function setStatusesFromUi(next: StatusKey[]) {
-    if (statusParam) navigate("/", { replace: true });
+  // A dashboard status edit replaces a sidebar shortcut with an explicit
+  // multi-selection, while keeping text searches unless a preset clears them.
+  function setStatusesFromUi(next: StatusKey[], clearSearch = false) {
+    const updated = new URLSearchParams(search);
+    updated.delete("status");
+    updated.set("statuses", next.join(","));
+    if (clearSearch) {
+      ["project", "partner", "q"].forEach(key => updated.delete(key));
+    }
+    navigate(`/?${updated}`, { replace: true });
     setStoredStatuses(next);
   }
 
@@ -106,6 +129,22 @@ export default function Dashboard() {
     queryKey: ["/api/envelopes"],
     refetchInterval: 10000,
   });
+
+  useLayoutEffect(() => {
+    if (isLoading || restoredUrl.current === listUrl) return;
+    if (scrollRef.current) scrollRef.current.scrollTop = loadDashboardScroll(listUrl);
+    restoredUrl.current = listUrl;
+  }, [isLoading, listUrl]);
+
+  function openEnvelope(id: number) {
+    const snapshot = new URLSearchParams(search);
+    if (!statusParam) snapshot.set("statuses", selectedStatuses.join(","));
+    const returnTo = `/?${snapshot}`;
+    saveDashboardScroll(returnTo, scrollRef.current?.scrollTop || 0);
+    // Freeze the exact selection in this history entry for browser Back too.
+    navigate(returnTo, { replace: true });
+    navigate(`/envelopes/${id}?${new URLSearchParams({ returnTo })}`);
+  }
 
   const filtered = envelopes?.filter((env) => {
     const matchesProject =
@@ -142,10 +181,7 @@ export default function Dashboard() {
   };
 
   function applyStatusPreset(preset: StatusKey[]) {
-    setStatusesFromUi(ALL_STATUSES.filter((s) => preset.includes(s)));
-    setProjectSearch("");
-    setPartnerSearch("");
-    setGeneralSearch("");
+    setStatusesFromUi(ALL_STATUSES.filter((s) => preset.includes(s)), true);
   }
 
   function arraysEqualAsSets(a: StatusKey[], b: StatusKey[]) {
@@ -164,7 +200,9 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="p-6 space-y-6 overflow-auto flex-1">
+      <div className="p-6 space-y-6 overflow-auto flex-1" ref={scrollRef}
+        data-testid="dashboard-scroll"
+        onScroll={event => saveDashboardScroll(listUrl, event.currentTarget.scrollTop)}>
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-2xl font-semibold" data-testid="text-dashboard-title">Sign-Off Dashboard</h1>
@@ -213,25 +251,25 @@ export default function Dashboard() {
         </div>
 
         <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3 flex-wrap">
+          <CardContent className="p-3">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="relative flex-1 min-w-[160px]">
                 <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by project..."
+                  placeholder="Search by title or reference..."
                   value={projectSearch}
-                  onChange={(e) => setProjectSearch(e.target.value)}
-                  className="pl-9"
+                  onChange={(e) => setSearchField("project", e.target.value)}
+                  className="h-9 pl-9"
                   data-testid="input-search-project"
                 />
               </div>
               <div className="relative flex-1 min-w-[160px]">
                 <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by partner..."
+                  placeholder="Search by signer..."
                   value={partnerSearch}
-                  onChange={(e) => setPartnerSearch(e.target.value)}
-                  className="pl-9"
+                  onChange={(e) => setSearchField("partner", e.target.value)}
+                  className="h-9 pl-9"
                   data-testid="input-search-partner"
                 />
               </div>
@@ -240,8 +278,8 @@ export default function Dashboard() {
                 <Input
                   placeholder="General search..."
                   value={generalSearch}
-                  onChange={(e) => setGeneralSearch(e.target.value)}
-                  className="pl-9"
+                  onChange={(e) => setSearchField("q", e.target.value)}
+                  className="h-9 pl-9"
                   data-testid="input-search-general"
                 />
               </div>
@@ -249,7 +287,7 @@ export default function Dashboard() {
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
-                    className="w-[200px] justify-between font-normal"
+                    className="h-9 w-[200px] justify-between font-normal"
                     data-testid="button-status-filter"
                   >
                     <span className="flex items-center gap-2 truncate">
@@ -340,15 +378,15 @@ export default function Dashboard() {
                 </Button>
               </div>
             ) : (
-              <Table>
+              <Table className="text-[13px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Signer(s)</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Created</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className={DENSE_HEAD}>Subject</TableHead>
+                    <TableHead className={DENSE_HEAD}>Reference</TableHead>
+                    <TableHead className={DENSE_HEAD}>Signer(s)</TableHead>
+                    <TableHead className={DENSE_HEAD}>Status</TableHead>
+                    <TableHead className={DENSE_HEAD}>Created</TableHead>
+                    <TableHead className={`${DENSE_HEAD} text-right`}>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -359,41 +397,47 @@ export default function Dashboard() {
                       <TableRow
                         key={env.id}
                         className="cursor-pointer hover-elevate"
-                        onClick={() => navigate(`/envelopes/${env.id}`)}
+                        onClick={() => openEnvelope(env.id)}
                         data-testid={`row-envelope-${env.id}`}
                       >
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                            <span className="font-medium">{env.subject}</span>
+                        <TableCell className={DENSE_CELL}>
+                          <div className="flex max-w-[420px] items-center gap-2" title={env.subject}>
+                            <FileText className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                            <span className="truncate font-medium">{env.subject}</span>
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <span className="text-muted-foreground text-sm">{env.externalRef || "—"}</span>
+                        <TableCell className={DENSE_CELL}>
+                          <span
+                            className="block max-w-[180px] truncate text-muted-foreground"
+                            title={env.externalRef || undefined}
+                          >
+                            {env.externalRef || "—"}
+                          </span>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-0.5">
-                            {env.signers?.slice(0, 2).map((s) => (
-                              <span key={s.id} className="text-sm">{s.fullName}</span>
-                            ))}
-                            {(env.signers?.length || 0) > 2 && (
-                              <span className="text-xs text-muted-foreground">+{env.signers!.length - 2} more</span>
+                        <TableCell className={DENSE_CELL}>
+                          <span
+                            className="block max-w-[220px] truncate"
+                            title={env.signers?.map((s) => s.fullName).join(", ")}
+                          >
+                            {env.signers?.[0]?.fullName ?? "—"}
+                            {(env.signers?.length || 0) > 1 && (
+                              <span className="ml-1 text-xs text-muted-foreground">+{env.signers!.length - 1} more</span>
                             )}
-                          </div>
+                          </span>
                         </TableCell>
-                        <TableCell>
-                          <Badge variant={config.variant} data-testid={`badge-envelope-status-${env.id}`}>
+                        <TableCell className={DENSE_CELL}>
+                          <Badge variant={config.variant} className="whitespace-nowrap px-2 py-0 text-[11px] leading-5" data-testid={`badge-envelope-status-${env.id}`}>
                             <StatusIcon className="h-3 w-3 mr-1" />
                             {config.label}
                           </Badge>
                         </TableCell>
-                        <TableCell>
-                          <span className="text-sm text-muted-foreground">
+                        <TableCell className={DENSE_CELL}>
+                          <span className="whitespace-nowrap text-muted-foreground">
                             {format(new Date(env.createdAt), "MMM d, yyyy")}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Button size="sm" variant="ghost" data-testid={`button-view-envelope-${env.id}`}>
+                        <TableCell className={`${DENSE_CELL} text-right`}>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`View ${env.subject}`} data-testid={`button-view-envelope-${env.id}`}>
                             <Eye className="h-4 w-4" />
                           </Button>
                         </TableCell>

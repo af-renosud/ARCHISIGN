@@ -3,9 +3,12 @@ name: Running Playwright e2e in this workspace
 description: How to actually run the tests/e2e suite here (NixOS browser + server lifetime gotchas)
 ---
 
-**Rule:** `npx playwright install chromium` downloads a browser that fails on NixOS (`libgbm.so.1` missing). Use the system chromium instead: install nix package `chromium`, then run with `E2E_CHROMIUM_PATH=$(which chromium)` (playwright.config.ts wires it into `launchOptions.executablePath`).
+**Rule:** prefer the pre-publish gate script, which already handles everything below (own test server, system chromium, throwaway partner API key, cleanup). For a subset, replicate its approach by hand.
 
-**Also:** background servers started in one shell command are killed when that command exits (even with setsid/nohup). Start the e2e server and run playwright in the SAME shell command:
-`(E2E_AUTH_BYPASS=1 PORT=5001 npm run dev &); wait-for /health; E2E_AUTH_BYPASS=1 E2E_BASE_URL=http://localhost:5001 E2E_CHROMIUM_PATH=$(which chromium) npx playwright test ...`
+`npx playwright install chromium` downloads a browser that fails on NixOS (`libgbm.so.1` missing). Use the system chromium via `E2E_CHROMIUM_PATH=$(which chromium)`.
 
-**Why:** two debugging cycles were lost to ECONNREFUSED mid-run before spotting the shell-lifetime kill; the libgbm failure looks like a Playwright bug but is environmental.
+Background servers started in one agent shell command are killed when that command exits. Start the e2e server and run playwright in the SAME shell command, and wait for `/` to return 200 (not just `/health`, which answers before routes are ready).
+
+Specs assume the auth bypass is ON (most need it); any spec that needs the signed-out view must stub `/api/auth/user` to 401 itself.
+
+**Why:** debugging cycles were lost to ECONNREFUSED mid-run, to the libgbm failure, and to specs that silently rotted because the full suite was never run together.

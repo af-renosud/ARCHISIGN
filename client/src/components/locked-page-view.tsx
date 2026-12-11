@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { FileText, PenTool, CheckCircle2, Loader2 } from "lucide-react";
+import { FileText, PenTool, CheckCircle2 } from "lucide-react";
 import { FittedSignatureText } from "@/components/fitted-signature-text";
 
 interface PlacedField {
@@ -25,13 +25,14 @@ interface LockedPageViewProps {
   onClickSignature?: () => void;
   initialPending?: boolean;
   signaturePending?: boolean;
+  onReadyChange?: (ready: boolean) => void;
 }
 
 let pdfjsLibPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 function loadPdfjs() {
   if (!pdfjsLibPromise) {
-    pdfjsLibPromise = import("pdfjs-dist").then(async (lib) => {
-      const workerUrl = (await import("pdfjs-dist/build/pdf.worker.mjs?url")).default;
+    pdfjsLibPromise = import("pdfjs-dist/legacy/build/pdf.mjs").then(async (lib) => {
+      const workerUrl = (await import("pdfjs-dist/legacy/build/pdf.worker.mjs?url")).default;
       lib.GlobalWorkerOptions.workerSrc = workerUrl;
       return lib;
     });
@@ -65,12 +66,19 @@ export function LockedPageView({
   onClickSignature,
   initialPending,
   signaturePending,
+  onReadyChange,
 }: LockedPageViewProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [isRendering, setIsRendering] = useState(true);
   const [renderedSize, setRenderedSize] = useState<{ w: number; h: number; pageWidthPt: number; pageHeightPt: number } | null>(null);
+  const onReadyChangeRef = useRef(onReadyChange);
+  onReadyChangeRef.current = onReadyChange;
+
+  useEffect(() => {
+    onReadyChangeRef.current?.(!isRendering && !renderError && !!renderedSize);
+  }, [isRendering, renderError, renderedSize]);
 
   const renderPage = useCallback(async () => {
     setRenderError(null);
@@ -127,8 +135,8 @@ export function LockedPageView({
     return () => window.removeEventListener("resize", onResize);
   }, [renderPage]);
 
-  const initialField = fields.find(f => f.type === "initial");
-  const signatureField = fields.find(f => f.type === "signature");
+  const initialFields = fields.filter(f => f.type === "initial");
+  const signatureFields = fields.filter(f => f.type === "signature");
   const fixedTextFields = fields.filter(f => f.type === "text" && f.value);
   const initials = signerInitialsOf(signerFullName);
 
@@ -139,7 +147,7 @@ export function LockedPageView({
       data-testid={`locked-page-view-${pageNumber}`}
     >
       <div
-        className="relative inline-block bg-white shadow-md"
+        className="relative inline-block min-h-40 bg-white shadow-md"
         style={renderedSize ? { width: renderedSize.w, height: renderedSize.h } : undefined}
       >
         <canvas
@@ -150,22 +158,30 @@ export function LockedPageView({
 
         {isRendering && (
           <div className="absolute inset-0 flex items-center justify-center bg-white/70 backdrop-blur-sm">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <div role="status" className="w-48 space-y-3 p-4">
+              <div className="h-3 rounded bg-muted motion-safe:animate-pulse" />
+              <div className="h-3 w-3/4 rounded bg-muted motion-safe:animate-pulse" />
+              <span className="sr-only">Loading page {pageNumber}</span>
+            </div>
           </div>
         )}
 
         {renderError && (
           <div className="absolute inset-0 flex items-center justify-center bg-white p-6">
-            <div className="text-center space-y-2">
+            <div className="text-center space-y-2" role="alert">
               <FileText className="h-12 w-12 text-muted-foreground/40 mx-auto" />
               <p className="text-sm text-destructive">Could not render page {pageNumber}</p>
               <p className="text-xs text-muted-foreground">{renderError}</p>
+              <button type="button" onClick={() => { docCache.delete(pdfUrl); void renderPage(); }} className="rounded border px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                Retry loading page
+              </button>
             </div>
           </div>
         )}
 
-        {renderedSize && initialField && (
+        {renderedSize && !isRendering && !renderError && initialFields.map((initialField, index) => (
           <FieldOverlay
+            key={initialField.id}
             field={initialField}
             renderedSize={renderedSize}
             placed={initialPlaced}
@@ -174,13 +190,14 @@ export function LockedPageView({
             placedValue={initials}
             onClick={onClickInitial}
             pending={!!initialPending}
-            testId={`field-initial-page-${pageNumber}`}
+            testId={index === 0 ? `field-initial-page-${pageNumber}` : `field-initial-${initialField.id}`}
             signerFullName={signerFullName}
           />
-        )}
+        ))}
 
-        {renderedSize && signatureField && (
+        {renderedSize && !isRendering && !renderError && signatureFields.map((signatureField, index) => (
           <FieldOverlay
+            key={signatureField.id}
             field={signatureField}
             renderedSize={renderedSize}
             placed={signaturePlaced}
@@ -189,10 +206,10 @@ export function LockedPageView({
             placedValue={signerFullName}
             onClick={onClickSignature}
             pending={!!signaturePending}
-            testId={`field-signature-page-${pageNumber}`}
+            testId={index === 0 ? `field-signature-page-${pageNumber}` : `field-signature-${signatureField.id}`}
             signerFullName={signerFullName}
           />
-        )}
+        ))}
 
         {renderedSize && fixedTextFields.map((field) => (
           <ReadOnlyTextOverlay
@@ -202,7 +219,7 @@ export function LockedPageView({
           />
         ))}
 
-        {renderedSize && showFixedBottomSignaturePlaceholder && (
+        {renderedSize && !isRendering && !renderError && showFixedBottomSignaturePlaceholder && (
           <FixedBottomSignatureOverlay
             renderedSize={renderedSize}
             placed={signaturePlaced}
@@ -308,12 +325,27 @@ function FieldOverlay({
     );
   }
 
+  if (!onClick) {
+    return (
+      <div
+        className="absolute flex items-center justify-center border-2 border-solid border-[#F97316] bg-background/90 rounded-sm text-[#0F2C59]"
+        style={{ left, top, width, height }}
+        data-testid={`${testId}-preview`}
+        title={kind === "signature" ? "Signature location — applied only after your final consent" : "Initials location"}
+      >
+        <span className="truncate px-1" style={{ fontSize: Math.max(6, Math.min(12, height * 0.4)) }}>
+          {kind === "signature" ? "Signature location" : "Initials location"}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={pending}
-      className="absolute flex items-center justify-center border-2 border-dashed border-orange-500 bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm transition-colors cursor-pointer disabled:cursor-wait animate-pulse"
+      className="absolute flex items-center justify-center border-2 border-solid border-[#F97316] bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm cursor-pointer disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-safe:animate-pulse"
       style={{ left, top, width, height }}
       data-testid={`${testId}-placeholder`}
     >
@@ -377,12 +409,24 @@ function FixedBottomSignatureOverlay({
     );
   }
 
+  if (!onClick) {
+    return (
+      <div
+        className="absolute flex items-center justify-center border-2 border-solid border-[#F97316] bg-background/90 text-[#0F2C59] rounded-sm"
+        style={{ left, top, width, height }}
+        data-testid="field-signature-fixed-bottom-preview"
+      >
+        <span className="text-xs text-center px-1">Signature location<br />Applied after your consent</span>
+      </div>
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={pending}
-      className="absolute flex flex-col items-center justify-center border-2 border-dashed border-orange-500 bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm transition-colors cursor-pointer disabled:cursor-wait animate-pulse"
+      className="absolute flex flex-col items-center justify-center border-2 border-solid border-[#F97316] bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 rounded-sm shadow-sm cursor-pointer disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-safe:animate-pulse"
       style={{ left, top, width, height }}
       data-testid="field-signature-fixed-bottom-placeholder"
     >

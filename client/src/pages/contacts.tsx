@@ -23,6 +23,9 @@ type ContactFormValues = z.infer<typeof localContactCreateSchema>;
 
 type FilterValue = "all" | "archidoc" | "local" | "archived";
 
+const DENSE_HEAD = "h-8 px-3 text-xs";
+const DENSE_CELL = "px-3 py-1.5";
+
 export default function ContactsPage() {
   const { toast } = useToast();
   const [filter, setFilter] = useState<FilterValue>("all");
@@ -108,15 +111,15 @@ export default function ContactsPage() {
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
             ) : (
-              <Table>
+              <Table className="text-[13px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Organization</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className={DENSE_HEAD}>Name</TableHead>
+                    <TableHead className={DENSE_HEAD}>Email</TableHead>
+                    <TableHead className={DENSE_HEAD}>Category</TableHead>
+                    <TableHead className={DENSE_HEAD}>Organization</TableHead>
+                    <TableHead className={DENSE_HEAD}>Source</TableHead>
+                    <TableHead className={`${DENSE_HEAD} text-right`}>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -129,33 +132,47 @@ export default function ContactsPage() {
                   )}
                   {visible.map((c) => (
                     <TableRow key={c.id} data-testid={`row-contact-${c.id}`}>
-                      <TableCell className="font-medium">{c.displayName}</TableCell>
-                      <TableCell className="text-muted-foreground">{c.email ?? <span className="italic">no email</span>}</TableCell>
-                      <TableCell>{c.category}</TableCell>
-                      <TableCell>{c.organization || "—"}</TableCell>
-                      <TableCell>
-                        {c.source === "archidoc" ? (
-                          <Tooltip>
-                            <TooltipTrigger>
-                              <Badge variant="default" className="gap-1"><Lock className="h-3 w-3" /> ArchiDoc</Badge>
-                            </TooltipTrigger>
-                            <TooltipContent>Synced from ArchiDoc — read-only</TooltipContent>
-                          </Tooltip>
-                        ) : (
-                          <Badge variant="secondary">Local</Badge>
-                        )}
-                        {c.archivedAt && <Badge variant="outline" className="ml-1">archived</Badge>}
+                      <TableCell className={DENSE_CELL}>
+                        <span className="block max-w-[220px] truncate font-medium" title={c.displayName}>{c.displayName}</span>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className={DENSE_CELL}>
+                        <span className="block max-w-[240px] truncate text-muted-foreground" title={c.email ?? undefined}>
+                          {c.email ?? <span className="italic">no email</span>}
+                        </span>
+                      </TableCell>
+                      <TableCell className={DENSE_CELL}>
+                        <span className="whitespace-nowrap">{c.category}</span>
+                      </TableCell>
+                      <TableCell className={DENSE_CELL}>
+                        <span className="block max-w-[180px] truncate" title={c.organization || undefined}>{c.organization || "—"}</span>
+                      </TableCell>
+                      <TableCell className={DENSE_CELL}>
+                        <div className="flex items-center gap-1 whitespace-nowrap">
+                          {c.source === "archidoc" ? (
+                            <Tooltip>
+                              <TooltipTrigger>
+                                <Badge variant="default" className="gap-1 px-2 py-0 text-[11px] leading-5"><Lock className="h-3 w-3" /> ArchiDoc</Badge>
+                              </TooltipTrigger>
+                              <TooltipContent>Synced from ArchiDoc — read-only</TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Badge variant="secondary" className="px-2 py-0 text-[11px] leading-5">Local</Badge>
+                          )}
+                          {c.archivedAt && <Badge variant="outline" className="px-2 py-0 text-[11px] leading-5">archived</Badge>}
+                        </div>
+                      </TableCell>
+                      <TableCell className={`${DENSE_CELL} text-right`}>
                         {c.source === "local" ? (
                           <div className="flex items-center justify-end gap-1">
-                            <Button variant="ghost" size="icon" onClick={() => setEditing(c)} data-testid={`button-edit-contact-${c.id}`}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Edit ${c.displayName}`} onClick={() => setEditing(c)} data-testid={`button-edit-contact-${c.id}`}>
                               <Pencil className="h-4 w-4" />
                             </Button>
                             {!c.archivedAt && (
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                className="h-7 w-7"
+                                aria-label={`Archive ${c.displayName}`}
                                 onClick={() => archiveMutation.mutate(c.id)}
                                 data-testid={`button-archive-contact-${c.id}`}
                               >
@@ -166,7 +183,7 @@ export default function ContactsPage() {
                         ) : (
                           <Tooltip>
                             <TooltipTrigger>
-                              <Button variant="ghost" size="icon" disabled data-testid={`button-edit-contact-${c.id}-disabled`}>
+                              <Button variant="ghost" size="icon" className="h-7 w-7" disabled data-testid={`button-edit-contact-${c.id}-disabled`}>
                                 <Pencil className="h-4 w-4 opacity-30" />
                               </Button>
                             </TooltipTrigger>
@@ -199,7 +216,7 @@ export default function ContactsPage() {
 
 function ContactDialog({ open, onClose, contact }: { open: boolean; onClose: () => void; contact: Contact | null }) {
   const { toast } = useToast();
-  const form = useForm<ContactFormValues>({
+  const form = useForm<z.input<typeof localContactCreateSchema>, unknown, ContactFormValues>({
     resolver: zodResolver(localContactCreateSchema),
     values: contact ? {
       // Local-contact admin form requires email; archidoc rows are read-only here.

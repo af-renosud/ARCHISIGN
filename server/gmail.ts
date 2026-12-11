@@ -11,6 +11,8 @@ function getGoogle(): Promise<GoogleApis> {
   return googlePromise;
 }
 
+import { isTestSandbox, sandboxSendEmail, SANDBOX_FIRM_EMAIL } from './testSandbox';
+
 let connectionSettings: any;
 
 async function getAccessToken() {
@@ -66,6 +68,9 @@ export async function sendEmail(
   attachments?: Array<{ filename: string; content: Buffer; mimeType: string }>,
   options: SendEmailOptions = {},
 ) {
+  // Test sandbox (development/test only): record instead of sending.
+  if (isTestSandbox()) return sandboxSendEmail(to, subject, threadId);
+
   const gmail = await getUncachableGmailClient();
 
   const boundary = 'boundary_' + Date.now();
@@ -127,6 +132,7 @@ export async function sendEmail(
 }
 
 export async function getGmailProfile() {
+  if (isTestSandbox()) return SANDBOX_FIRM_EMAIL;
   try {
     const gmail = await getUncachableGmailClient();
     const profile = await gmail.users.getProfile({ userId: 'me' });

@@ -34,7 +34,7 @@ export default function WishlistPage() {
     queryKey: ["/api/wishlist"],
   });
 
-  const form = useForm<FormValues>({
+  const form = useForm<z.input<typeof wishlistCreateRequestSchema>, unknown, FormValues>({
     resolver: zodResolver(wishlistCreateRequestSchema),
     defaultValues: { title: "", description: "", kind: "function" },
   });

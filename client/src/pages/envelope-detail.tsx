@@ -1,5 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, useSearch } from "wouter";
+import { dashboardReturnUrl } from "@/lib/dashboard-navigation";
+import { DocumentReview } from "@/components/document-review";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +21,11 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { Envelope, Signer, CommunicationLog, AuditEvent, Contact } from "@shared/schema";
-import { buildSharedEmailMap, isSharedInbox } from "@/components/ContactCombobox";
+import { ContactCombobox, type ContactPick, SharedInboxNotice, buildSharedEmailMap, isSharedInbox } from "@/components/ContactCombobox";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Users as UsersIcon } from "lucide-react";
 import { format } from "date-fns";
 import { useState, useMemo } from "react";
@@ -40,6 +46,18 @@ type EnvelopeDetail = Envelope & {
 };
 
 type PlacementReason = { code: string; message: string };
+
+/** apiRequest errors look like "409: {json}"; surface the server's message. */
+function apiErrorMessage(err: Error): string {
+  const match = err.message.match(/^\d{3}: ([\s\S]*)$/);
+  if (!match) return err.message;
+  try {
+    const body = JSON.parse(match[1]);
+    return typeof body?.message === "string" ? body.message : err.message;
+  } catch {
+    return match[1];
+  }
+}
 
 function parsePlacementReasons(value: string | null | undefined): PlacementReason[] {
   if (!value) return [];
@@ -93,8 +111,17 @@ function CredentialRow({ label, value, signerId, field, onCopy, mono, sensitive 
 export default function EnvelopeDetail() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
+  const returnTo = dashboardReturnUrl(useSearch());
+  const backLabel = returnTo ? "Back to filtered list" : "Back to dashboard";
+  const backButton = (
+    <Button variant="outline" onClick={() => navigate(returnTo || "/")} data-testid="button-back-detail">
+      <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
+      {backLabel}
+    </Button>
+  );
   const { toast } = useToast();
   const [replyMessage, setReplyMessage] = useState("");
+  const [activeTab, setActiveTab] = useState("overview");
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [sendMessage, setSendMessage] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -107,6 +134,9 @@ export default function EnvelopeDetail() {
     { email: "", fullName: "" },
   ]);
   const [revealedCreds, setRevealedCreds] = useState<Record<number, boolean>>({});
+  const [addSignerOpen, setAddSignerOpen] = useState(false);
+  const [newSigner, setNewSigner] = useState<ContactPick | null>(null);
+  const [signerToRemove, setSignerToRemove] = useState<Signer | null>(null);
 
   const { data: envelope, isLoading } = useQuery<EnvelopeDetail>({
     queryKey: ["/api/envelopes", id],
@@ -143,6 +173,47 @@ export default function EnvelopeDetail() {
     },
     onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const refreshAfterSignerChange = () => {
+    // Prefix match also refreshes the annotations and lineage queries.
+    queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+    queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+  };
+
+  const addSignerMutation = useMutation({
+    mutationFn: async (pick: ContactPick) => {
+      const res = await apiRequest("POST", `/api/envelopes/${id}/signers`, {
+        fullName: pick.fullName,
+        email: pick.email,
+      });
+      return res.json() as Promise<Signer>;
+    },
+    onSuccess: (signer) => {
+      refreshAfterSignerChange();
+      setAddSignerOpen(false);
+      setNewSigner(null);
+      toast({ title: "Signer added", description: `${signer.fullName} was added to this envelope.` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Could not add signer", description: apiErrorMessage(err), variant: "destructive" });
+    },
+  });
+
+  const removeSignerMutation = useMutation({
+    mutationFn: async (signer: Signer) => {
+      await apiRequest("DELETE", `/api/envelopes/${id}/signers/${signer.id}`);
+      return signer;
+    },
+    onSuccess: (signer) => {
+      refreshAfterSignerChange();
+      setSignerToRemove(null);
+      toast({ title: "Signer removed", description: `${signer.fullName} and their fields were removed.` });
+    },
+    onError: (err: Error) => {
+      setSignerToRemove(null);
+      toast({ title: "Could not remove signer", description: apiErrorMessage(err), variant: "destructive" });
     },
   });
 
@@ -247,7 +318,7 @@ export default function EnvelopeDetail() {
       setDeleteDialogOpen(false);
       setDeleteReason("");
       toast({ title: "Envelope deleted", description: "The envelope has been moved to the deleted items." });
-      navigate("/");
+      navigate(returnTo || "/");
     },
     onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -257,6 +328,7 @@ export default function EnvelopeDetail() {
   if (isLoading) {
     return (
       <div className="p-6 space-y-4">
+        {backButton}
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-48 w-full" />
         <Skeleton className="h-32 w-full" />
@@ -269,8 +341,8 @@ export default function EnvelopeDetail() {
       <div className="flex flex-col items-center justify-center h-full py-16">
         <FileText className="h-12 w-12 text-muted-foreground/40 mb-4" />
         <h3 className="font-medium text-muted-foreground">Envelope not found</h3>
-        <Button variant="outline" onClick={() => navigate("/")} className="mt-4" data-testid="button-back-not-found">
-          Back to Dashboard
+        <Button variant="outline" onClick={() => navigate(returnTo || "/")} className="mt-4" data-testid="button-back-not-found">
+          {backLabel}
         </Button>
       </div>
     );
@@ -280,6 +352,7 @@ export default function EnvelopeDetail() {
   const StatusIcon = config.icon;
   const pendingSigners = envelope.signers.filter((signer) => !signer.signedAt);
   const isArchidocPlacement = envelope.origin === "archidoc" && envelope.placementReviewState !== "not_required";
+  const isDraftEnvelope = envelope.status === "draft";
   const placementNeedsReview =
     envelope.placementReviewState === "review_required" ||
     (envelope.placementReviewState === "approved" &&
@@ -304,10 +377,8 @@ export default function EnvelopeDetail() {
   return (
     <div className="flex flex-col h-full overflow-auto">
       <div className="p-6 space-y-6">
+        {backButton}
         <div className="flex items-center gap-3 flex-wrap">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/")} data-testid="button-back-detail">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-semibold truncate" data-testid="text-envelope-subject">{envelope.subject}</h1>
@@ -485,8 +556,8 @@ export default function EnvelopeDetail() {
           </Card>
         )}
 
-        <Tabs defaultValue="overview" className="w-full">
-          <TabsList data-testid="tabs-envelope-detail">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full min-w-0">
+          <TabsList className="envelope-review-tabs" data-testid="tabs-envelope-detail">
             <TabsTrigger value="overview" data-testid="tab-overview">
               <FileText className="h-3.5 w-3.5 mr-1.5" />
               Overview
@@ -518,6 +589,9 @@ export default function EnvelopeDetail() {
                 <CardContent className="p-5 space-y-3">
                   <h3 className="font-medium text-sm">Document Info</h3>
                   <Separator />
+                  <div data-testid="summary-envelope-id">
+                    <InfoRow label="Envelope ID" value={`#${envelope.id}`} />
+                  </div>
                   <InfoRow label="Subject" value={envelope.subject} />
                   <InfoRow label="Reference" value={envelope.externalRef || "—"} />
                   <InfoRow label="Total Pages" value={String(envelope.totalPages)} />
@@ -564,59 +638,80 @@ export default function EnvelopeDetail() {
                 </CardContent>
               </Card>
             </div>
-            {envelope.originalPdfUrl && (
-              <Card>
-                <CardContent className="p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <FileText className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm font-medium">Original PDF</span>
-                    </div>
-                    <a href={envelope.originalPdfUrl} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm" data-testid="button-view-original-pdf">
-                        <ExternalLink className="h-3 w-3 mr-1.5" />
-                        Open in New Tab
-                      </Button>
-                    </a>
-                  </div>
-                  <iframe
-                    src={envelope.originalPdfUrl}
-                    className="w-full border rounded-md"
-                    style={{ height: "500px" }}
-                    title="Document preview"
-                    data-testid="pdf-preview"
-                  />
-                </CardContent>
-              </Card>
-            )}
-            {envelope.signedPdfUrl && (
-              <Card>
-                <CardContent className="p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-                      <span className="text-sm font-medium">Signed PDF</span>
-                    </div>
-                    <a href={envelope.signedPdfUrl} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="sm" data-testid="button-view-signed-pdf">
-                        <ExternalLink className="h-3 w-3 mr-1.5" />
-                        Open in New Tab
-                      </Button>
-                    </a>
-                  </div>
-                  <iframe
-                    src={envelope.signedPdfUrl}
-                    className="w-full border rounded-md"
-                    style={{ height: "500px" }}
-                    title="Signed document preview"
-                    data-testid="signed-pdf-preview"
-                  />
-                </CardContent>
-              </Card>
-            )}
+            <DocumentReview
+              key={envelope.id}
+              envelopeId={envelope.id}
+              subject={envelope.subject}
+              reference={envelope.externalRef}
+              totalPages={envelope.totalPages}
+              originalUrl={envelope.originalPdfUrl}
+              signedUrl={envelope.signedPdfUrl}
+              onCertificate={() => {
+                setActiveTab("certificate");
+                requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-testid="tab-certificate"]')?.focus());
+              }}
+            />
           </TabsContent>
 
           <TabsContent value="signers" className="mt-4 space-y-3">
+            {isDraftEnvelope && (
+              <Card data-testid="card-add-signer">
+                <CardContent className="p-5">
+                  {addSignerOpen ? (
+                    <div className="space-y-3">
+                      <Label className="text-xs">New signer</Label>
+                      <ContactCombobox
+                        value={newSigner}
+                        onChange={setNewSigner}
+                        placeholder="Search contacts or add new…"
+                        testIdPrefix="add-signer"
+                      />
+                      {newSigner && isSharedInbox(sharedEmailMap, newSigner.email) && (
+                        <SharedInboxNotice email={newSigner.email} testId="add-signer-shared-notice" />
+                      )}
+                      {newSigner && envelope.signers?.some((s) => s.email.toLowerCase() === newSigner.email.toLowerCase()) && (
+                        <p className="text-xs text-destructive" data-testid="text-add-signer-duplicate">
+                          This email is already a signer on this envelope.
+                        </p>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => newSigner && addSignerMutation.mutate(newSigner)}
+                          disabled={
+                            !newSigner?.email ||
+                            !newSigner?.fullName ||
+                            addSignerMutation.isPending ||
+                            !!envelope.signers?.some((s) => s.email.toLowerCase() === newSigner.email.toLowerCase())
+                          }
+                          data-testid="button-confirm-add-signer"
+                        >
+                          {addSignerMutation.isPending ? "Adding…" : "Add signer"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => { setAddSignerOpen(false); setNewSigner(null); }}
+                          data-testid="button-cancel-add-signer"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <p className="text-sm text-muted-foreground">
+                        Signers can be added or removed until the envelope is sent.
+                      </p>
+                      <Button size="sm" variant="outline" onClick={() => setAddSignerOpen(true)} data-testid="button-open-add-signer">
+                        <Plus className="h-3 w-3 mr-1.5" />
+                        Add signer
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
             {envelope.signers?.map((signer) => (
               <Card key={signer.id}>
                 <CardContent className="p-5">
@@ -681,6 +776,20 @@ export default function EnvelopeDetail() {
                           <><KeyRound className="h-3 w-3 mr-1.5" />Reveal credentials</>
                         )}
                       </Button>
+                      {isDraftEnvelope && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => setSignerToRemove(signer)}
+                          disabled={(envelope.signers?.length ?? 0) <= 1}
+                          title={(envelope.signers?.length ?? 0) <= 1 ? "An envelope must keep at least one signer" : "Remove signer"}
+                          data-testid={`button-remove-signer-${signer.id}`}
+                        >
+                          <Trash2 className="h-3 w-3 mr-1.5" />
+                          Remove
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -724,6 +833,31 @@ export default function EnvelopeDetail() {
             ))}
           </TabsContent>
 
+          <AlertDialog open={!!signerToRemove} onOpenChange={(open) => { if (!open && !removeSignerMutation.isPending) setSignerToRemove(null); }}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Remove {signerToRemove?.fullName}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {signerToRemove?.email} will be removed from this envelope. Any fields placed for this signer will also be deleted. This cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={removeSignerMutation.isPending} data-testid="button-cancel-remove-signer">Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (signerToRemove) removeSignerMutation.mutate(signerToRemove);
+                  }}
+                  disabled={removeSignerMutation.isPending}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-remove-signer"
+                >
+                  {removeSignerMutation.isPending ? "Removing…" : "Remove signer"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
           <TabsContent value="communication" className="mt-4 space-y-4">
             {envelope.communicationLogs?.length > 0 ? (
               <div className="space-y-3">
@@ -762,7 +896,6 @@ export default function EnvelopeDetail() {
                     placeholder="Type your response to the signer's query..."
                     value={replyMessage}
                     onChange={(e) => setReplyMessage(e.target.value)}
-                    className="resize-none"
                     rows={3}
                     data-testid="input-reply-message"
                   />
