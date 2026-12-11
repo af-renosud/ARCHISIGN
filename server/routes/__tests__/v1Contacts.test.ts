@@ -147,7 +147,9 @@ test("v1 contacts: stale write returns applied:false reason:stale", async () => 
     email: "s@t.com", displayName: "S v0", category: "client", sourceUpdatedAt: "2026-01-01T00:00:00Z",
   }, ARCHIDOC_KEY);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { applied: false, reason: "stale" });
+  assert.equal(r.body.applied, false);
+  assert.equal(r.body.reason, "stale");
+  assert.equal(r.body.contact.displayName, "S v1", "stale response carries the current contact (§8.4.1)");
 });
 
 test("v1 contacts: DELETE unknown id is idempotent (alreadyArchived:true)", async () => {

@@ -105,6 +105,8 @@ export function rateLimit(family: RateFamily): RequestHandler {
         limit: result.limit,
         currentUsage: result.currentUsage,
         ceiling: result.ceiling,
+        // §8.2: the contacts channel identifies its family on 429s.
+        ...(family === "contacts" ? { family } : {}),
       });
     }
     res.setHeader("X-RateLimit-Remaining", String(result.remaining));

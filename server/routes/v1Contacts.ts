@@ -41,7 +41,8 @@ export function buildV1ContactsRouter(): Router {
 
   /**
    * PUT /api/v1/contacts/archidoc/:id — upsert a single archidoc contact.
-   * Stale (older sourceUpdatedAt) → 200 {applied:false, reason:"stale"}.
+   * Stale (older sourceUpdatedAt) → 200 {applied:false, reason:"stale", contact}
+   * where contact is the current, unchanged row (§8.4.1).
    * v1.3.1: body.id, when present, must equal :id (else 400 id_mismatch).
    *         email may be null (system actors / contractors without email).
    */
@@ -76,7 +77,7 @@ export function buildV1ContactsRouter(): Router {
         contactId: result.contact.id,
       });
       if (!result.applied) {
-        return res.status(200).json({ applied: false, reason: result.reason });
+        return res.status(200).json({ applied: false, reason: result.reason, contact: result.contact });
       }
       res.status(200).json({ applied: true, contact: result.contact });
     } catch (err) {

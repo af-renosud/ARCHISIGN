@@ -13,4 +13,5 @@
 - [ArchiDoc signature pages](archidoc-prepared-signature-pages.md) — ArchiDoc prepares appended pages using existing anchors; broader ArchiSign redesign is out of scope.
 - [Recipient consent](recipient-consent-policy.md) — final signature acknowledges the last page; explicitly required final initials use combined consent.
 - [GitHub CI workflow scope](github-ci-workflow-scope.md) — agent cannot push .github/workflows; user adds them on GitHub; clean checkouts must not import gitignored assets.
+- [Signed-PDF reference determinism](pdf-reference-determinism.md) — freeze TZ/Date/random to stamp repeatably; compare facts not bytes; archive fixtures are append-only.
 - [Lint and schema gate](lint-and-schema-gate.md) — keep minimatch's nested brace-expansion 5.x override; production schema comparison goes via read-only agent SQL snapshot.

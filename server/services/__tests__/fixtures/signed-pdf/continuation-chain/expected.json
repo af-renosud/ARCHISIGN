@@ -1,0 +1,178 @@
+{
+  "pageCount": 2,
+  "bodyPages": 1,
+  "certificatePages": 1,
+  "keywords": "archisign-cert-v1:1 envelope:7105 hash:<DOCUMENT_HASH>",
+  "body": [
+    {
+      "page": 1,
+      "width": 595.28,
+      "height": 841.89,
+      "texts": [
+        {
+          "str": "Single signer agreement - page 1 of 1",
+          "x": 72,
+          "y": 780,
+          "width": 248.19,
+          "size": 14
+        },
+        {
+          "str": "Clause 1.1: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 740,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Clause 1.2: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 722,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Clause 1.3: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 704,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Clause 1.4: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 686,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Clause 1.5: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 668,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Clause 1.6: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 650,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Clause 1.7: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 632,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Clause 1.8: reference wording for regression rendering checks.",
+          "x": 72,
+          "y": 614,
+          "width": 279,
+          "size": 10
+        },
+        {
+          "str": "Ada Lovelace",
+          "x": 67.53,
+          "y": 293.92,
+          "width": 86.89,
+          "size": 18
+        },
+        {
+          "str": "DIGITAL ENVELOPE",
+          "x": 67.53,
+          "y": 277.92,
+          "width": 77.79,
+          "size": 8
+        },
+        {
+          "str": "SIGNED BY: Ada Lovelace",
+          "x": 67.53,
+          "y": 265.92,
+          "width": 87.91,
+          "size": 7
+        },
+        {
+          "str": "DATE: 25/05/2026",
+          "x": 67.53,
+          "y": 253.92,
+          "width": 58.36,
+          "size": 7
+        },
+        {
+          "str": "AUTHENTICATION: 3BF2D0AED013",
+          "x": 67.53,
+          "y": 241.92,
+          "width": 119.01,
+          "size": 7
+        },
+        {
+          "str": "25/05/2026",
+          "x": 376.84,
+          "y": 295.17,
+          "width": 103.53,
+          "size": 20.21
+        },
+        {
+          "str": "Grace Hopper",
+          "x": 305.64,
+          "y": 125.54,
+          "width": 93.48,
+          "size": 18
+        },
+        {
+          "str": "DIGITAL ENVELOPE",
+          "x": 305.64,
+          "y": 109.54,
+          "width": 77.79,
+          "size": 8
+        },
+        {
+          "str": "SIGNED BY: Grace Hopper",
+          "x": 305.64,
+          "y": 97.54,
+          "width": 89.08,
+          "size": 7
+        },
+        {
+          "str": "DATE: 26/05/2026",
+          "x": 305.64,
+          "y": 85.54,
+          "width": 58.36,
+          "size": 7
+        },
+        {
+          "str": "AUTHENTICATION: 142D7C1A183B",
+          "x": 305.64,
+          "y": 73.54,
+          "width": 117.85,
+          "size": 7
+        }
+      ],
+      "boxes": [
+        {
+          "x": 72,
+          "y": 420,
+          "width": 451,
+          "height": 120
+        },
+        {
+          "x": 59.53,
+          "y": 233.92,
+          "width": 238.11,
+          "height": 86
+        },
+        {
+          "x": 297.64,
+          "y": 65.54,
+          "width": 238.11,
+          "height": 86
+        }
+      ]
+    }
+  ],
+  "certificateText": [
+    "Certificate of Completion\nIssued by Reference Architecture Practice\nEnvelope ID:   7105   Status:   Completed\nSubject:   Single signer agreement - further   Origin:   archidoc\nsignature\nExternal Ref:   REF-7105   Originator:   Reference Architecture Practice\n<office@reference.example>\nSender IP:   203.0.113.10   Time zone:   UTC\nDocument Pages:   1   Signatures:   1\nInitials:   0   Created:   2026-05-20 09:00:00 UTC\nCompleted:   2026-05-26 08:15:00 UTC   Certificate Pages:   1\nContinuation of Envelope 7101\nParent signed-document SHA-256: <PARENT_DOCUMENT_HASH>\nMilestones\nSent   2026-05-20 10:00:00 UTC   admin@reference.example\nDelivered   —   —\nOTP verified   2026-05-26 08:11:00 UTC   grace@contractor.example\nSigned   2026-05-26 08:15:00 UTC   grace@contractor.example\nCompleted   2026-05-26 08:15:00 UTC   office@reference.example\nSigner Events\nGrace Hopper\nName   Grace Hopper\nEmail   grace@contractor.example\nSecurity level   Email + tokenised link, OTP verified\nSent   2026-05-20 10:00:00 UTC\nResent   —\nViewed   2026-05-26 08:13:00 UTC\nOTP issued   2026-05-26 08:10:00 UTC\nOTP verified   2026-05-26 08:11:00 UTC\nSigned   2026-05-26 08:15:00 UTC\nIP address   198.51.100.20\nUser agent   Mozilla/5.0 (Reference Test Browser)\nAuthentication ID   142D7C1A183B\nSignature adoption   Signer typed their name; Archisign rendered it as their signature graphic, which the signer\nadopted as their electronic signature.\nEnvelope Summary Events\nEvent   Actor   Timestamp\nEnvelope Sent   admin@reference.example   2026-05-20 10:00:00 UTC\nDocument signed   grace@contractor.example   2026-05-26 08:15:00 UTC\nEnvelope completed   —   2026-05-26 08:15:00 UTC\nDocument Integrity\nSHA-256 (signed body): <DOCUMENT_HASH>\nThis certificate was generated by Archisign and is bound to the signed document by the hash above. Any modification to the\nsigned body invalidates this hash.\nEnvelope 7105 · Reference Architecture Practice · Certificate of Completion · page 1 of 1 · doc-hash <DOCUMENT_HASH:short>"
+  ]
+}
