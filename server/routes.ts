@@ -10,7 +10,8 @@ import { upload } from "./middleware/pdfUpload";
 import path from "path";
 import fs from "fs";
 import fsPromises from "fs/promises";
-import { uploadFile, downloadFile, streamFileToResponse, fileExists, deleteFile, uploadBackup, downloadBackup, deleteBackupFile } from "./fileStorage";
+import { uploadFile, downloadFile, streamFileToResponse, fileExists, deleteFile, downloadBackup, deleteBackupFile } from "./fileStorage";
+import { createJsonBackup } from "./services/BackupService";
 import { getPageCount, stampSignedPdf, renderCertificatePdf, type EnvelopeCertificateContext } from "./services/PdfService";
 import { generateToken, generateOtp, hashOtp, verifyOtp, buildSigningLink, generateAuthenticationId } from "./services/SecurityService";
 import { sendReplyNotification, sendOtpEmail, sendQueryNotification, sendCompletionNotifications, sendFirmSigningNotification, loadEmailSettings, getGmailProfile } from "./services/NotificationService";
@@ -861,7 +862,7 @@ export async function registerRoutes(
     const baseUrl = `${req.protocol}://${req.get("host")}`;
 
     try {
-      await sendOtpEmail(signer, envelope?.subject || "", otp, baseUrl, emailCfg);
+      await sendOtpEmail(signer, envelope?.subject || "", otp, baseUrl, emailCfg, signer.envelopeId);
     } catch (err) {
       console.error("Failed to send OTP email:", err);
     }
@@ -1583,16 +1584,7 @@ export async function registerRoutes(
     res.json(await storage.getBackups());
   }));
   app.post("/api/backups", asyncHandler(async (_req, res) => {
-    const backupData = {
-      exportedAt: new Date().toISOString(),
-      envelopes: await storage.getEnvelopes(),
-      settings: await storage.getAllSettings(),
-      rollbackVersions: await storage.getRollbackVersions(),
-    };
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const filename = `archisign-backup-manual-${timestamp}.json`;
-    await uploadBackup(filename, JSON.stringify(backupData, null, 2));
-    res.json(await storage.createBackup({ filename }));
+    res.json(await createJsonBackup("manual"));
   }));
   app.get("/api/backups/:id/download", validateId, asyncHandler(async (req, res) => {
     const id = (req as any).validatedId;

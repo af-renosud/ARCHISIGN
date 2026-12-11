@@ -1,7 +1,8 @@
 import { storage } from "../storage";
 import { emitEvent } from "../services/EventDispatcher";
 import { fileExists } from "../fileStorage";
-import { log } from "../index";
+import { log } from "../log";
+import { raiseAlert } from "../services/AlertService";
 
 const ONE_MINUTE_MS = 60_000;
 const ONE_HOUR_MS = 60 * ONE_MINUTE_MS;
@@ -46,9 +47,9 @@ export function startSchedulers(): void {
   }, STARTUP_DELAY_MS).unref());
 
   timers.push(setTimeout(() => {
-    runIntegrityCheck().catch(err => log(`integrityCheck error: ${err?.message || err}`, "scheduler"));
+    void runIntegrityCheckWithAlerts();
     timers.push(setInterval(() => {
-      runIntegrityCheck().catch(err => log(`integrityCheck error: ${err?.message || err}`, "scheduler"));
+      void runIntegrityCheckWithAlerts();
     }, INTEGRITY_INTERVAL_MS).unref());
   }, STARTUP_DELAY_MS * 2).unref());
 
@@ -119,9 +120,41 @@ export async function runExpirySweep(): Promise<{ expired: number; emitted: numb
   return { expired: expired.length, emitted };
 }
 
-export async function runIntegrityCheck(): Promise<{ scanned: number; breached: number }> {
+/**
+ * Runs the integrity check and emails the office admins (rate-limited) when it
+ * crashes, finds breached documents, or cannot probe stored files.
+ */
+export async function runIntegrityCheckWithAlerts(
+  run: typeof runIntegrityCheck = runIntegrityCheck,
+  alert: typeof raiseAlert = raiseAlert,
+): Promise<void> {
+  let result: Awaited<ReturnType<typeof runIntegrityCheck>>;
+  try {
+    result = await run();
+  } catch (err: any) {
+    log(`integrityCheck error: ${err?.message || err}`, "scheduler");
+    await alert({ kind: "integrity_check", summary: `integrity check stopped with an error: ${err?.message || "unknown error"}` });
+    return;
+  }
+  if (result.breached > 0) {
+    await alert({
+      kind: "integrity_check",
+      summary: `${result.breached} signed document(s) missing from storage (envelopes ${result.breachedEnvelopeIds.join(", ")}); retention-breach incidents opened`,
+    });
+  }
+  if (result.probeErrors > 0) {
+    await alert({
+      kind: "integrity_check",
+      summary: `${result.probeErrors} of ${result.scanned} signed document(s) could not be checked (storage errors)`,
+    });
+  }
+}
+
+export async function runIntegrityCheck(): Promise<{ scanned: number; breached: number; probeErrors: number; breachedEnvelopeIds: number[] }> {
   let scanned = 0;
   let breached = 0;
+  let probeErrors = 0;
+  const breachedEnvelopeIds: number[] = [];
   let offset = 0;
 
   for (;;) {
@@ -137,6 +170,7 @@ export async function runIntegrityCheck(): Promise<{ scanned: number; breached: 
         exists = await fileExists(env.signedPdfUrl);
       } catch (err: any) {
         log(`integrityCheck file probe error for envelope ${env.id}: ${err?.message || err}`, "scheduler");
+        probeErrors++;
         continue;
       }
 
@@ -147,6 +181,7 @@ export async function runIntegrityCheck(): Promise<{ scanned: number; breached: 
       const updated = await storage.markEnvelopeRetentionBreach(env.id, incidentRef, detectedAt);
       if (!updated) continue;
       breached++;
+      breachedEnvelopeIds.push(env.id);
 
       log(`integrityCheck: envelope ${env.id} retention breach (${incidentRef})`, "scheduler");
 
@@ -204,5 +239,5 @@ export async function runIntegrityCheck(): Promise<{ scanned: number; breached: 
   if (scanned > 0 || breached > 0) {
     log(`integrityCheck complete: ${scanned} scanned, ${breached} breached`, "scheduler");
   }
-  return { scanned, breached };
+  return { scanned, breached, probeErrors, breachedEnvelopeIds };
 }

@@ -6,6 +6,7 @@ import { seedDatabase } from "./seed";
 import { pool } from "./db";
 import { startSchedulers, stopSchedulers } from "./jobs/scheduler";
 import { validateV2TenantConfig } from "./services/WebhookSignature";
+import { log } from "./log";
 
 // Cold-start timing: measured from process start (Node's own start, which
 // includes module evaluation) rather than from this line, so the logged
@@ -105,16 +106,7 @@ app.use(
 
 app.use(express.urlencoded({ extended: false }));
 
-export function log(message: string, source = "express") {
-  const formattedTime = new Date().toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
-
-  console.log(`${formattedTime} [${source}] ${message}`);
-}
+export { log };
 
 const SENSITIVE_KEYS = new Set([
   "accessToken", "access_token", "otpCode", "otp_code",

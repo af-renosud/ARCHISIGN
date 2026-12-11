@@ -69,6 +69,26 @@ If the user also asks, run `run pre-deployment audits` (below) afterwards. Never
 
 **Test sandbox:** `ARCHISIGN_TEST_SANDBOX=1` (honoured only when `NODE_ENV` is development/test) stores files under `ARCHISIGN_TEST_STORAGE_DIR` (default `generated-artifacts/test-sandbox`) instead of Object Storage. It also records outgoing emails to `outbox.jsonl` (recipient and subject only) instead of sending them via Gmail. The gate enables it for its test server, so browser tests never send real email.
 
+### Operations: alerts, scheduled checks and release discipline
+**Alerts (`server/services/AlertService.ts`):** office admins get an email through the Gmail connector when the nightly integrity check crashes, finds signed documents missing from storage, or cannot probe storage; when a webhook delivery is dead-lettered after all retries; and when any signer email (invitation, reminder, reply, verification code, signed copy) fails to send. Recipients: `ARCHISIGN_ALERT_EMAILS` (default `help@renosud.com`). At most one email per alert type per `ARCHISIGN_ALERT_MIN_INTERVAL_MINUTES` (default 60); later occurrences are summarised in the next email. Bodies carry envelope ids and reason codes only. Emails are sent only in production (or recorded in the test sandbox); in development they are logged. The rate-limit state is in memory, so a restart can send one extra alert.
+
+**Weekly dependency scan:** `.github/workflows/dependency-audit.yml` runs `npm audit --omit=dev --audit-level=high` every Monday 06:00 UTC (and on demand). On high/critical advisories the run fails and opens or comments on a GitHub issue labelled `dependency-audit`; a clean run closes it. Like `ci.yml`, a person must commit this file on GitHub.
+
+**Monthly backup-restore drill (first working day of each month):**
+1. In the development workspace run `npx tsx scripts/backup-restore-drill.ts --fresh` (takes a new backup and drills it), or without `--fresh` to drill the newest backup listed under Settings → Backups, or `--file <backup.json>` for a downloaded production backup.
+2. It restores the backup into a throwaway database on the same server, checks row counts, checks signed records against the live database, and verifies the embedded hash of a sample of stored signed PDFs (`--sample <n>`, default 5). The throwaway database is dropped unless `--keep`.
+3. RESULT must be PASS. Treat FAIL as an incident. WARN "no file in storage" in development is expected for browser-test envelopes (their files live in the test sandbox); in production it is a retention breach.
+4. The JSON backup does not contain field placements, the audit trail, contacts or the webhook ledger; the production database's own Replit backups cover those.
+
+**Release checklist (every publish):**
+1. Change note: what changed and why, in one or two sentences.
+2. Risk level: low (copy/UI), medium (behaviour change), high (schema, signing, stamping, partner API, auth).
+3. Pre-publish checks GO (`run pre-publish checks`); for high risk also `run pre-deployment audits`.
+4. Rollback point: note the checkpoint to restore and take a database snapshot.
+5. After publishing: readiness check, then watch deployment logs for 15–30 minutes (longer for high risk) and check for alert emails.
+
+**Quarterly review (January, April, July, October):** update `threat_model.md`; review staff access (`ADMIN_EMAILS`, Google Workspace accounts, partner API keys); rotate secrets (`SESSION_SECRET`, `ARCHISIGN_WEBHOOK_SECRET`, `ARCHISIGN_SIGNED_URL_SECRET`, partner API keys, coordinated with ArchiDoc/Architrak); load-test signing on large PDFs (50+ pages) and long continuation chains (5+ rounds) in development.
+
 ### Pre-deployment audit chat commands
 The three audit prompts live in `client/src/pages/pre-deployment.tsx` (Settings → Pre-Deployment Checks). When the user types one of these commands in the Agent chat, read the matching constant from that file and execute it as the full instruction (do not paraphrase from memory; the file is the source of truth):
 
@@ -107,7 +127,7 @@ Authoritative spec: `docs/INTER_APP_CONTRACT_v1.0.md` (includes v1.3 contacts ch
 - API keys: `apiKeyAuth` resolves `X-API-KEY` against CSV in `ARCHIDOC_API_KEY` / `ARCHITRAK_API_KEY` → `req.apiKeyAuth = {tenant, keyHash}`
 - Rate limits are per-(tenant, family) token buckets; contacts endpoints are archidoc-tenant-only
 - All outbound webhooks go through `EventDispatcher.emitEvent` (idempotent ledger). V2 dual-emit defaults on; `ARCHISIGN_WEBHOOK_V2_TENANTS`, when set, overrides this with a legacy allowlist. Otherwise `ARCHISIGN_WEBHOOK_V2_DISABLED_TENANTS` supplies opt-outs.
-- Schedulers (`server/jobs/scheduler.ts`): hourly `expirySweep`, daily `integrityCheck`; disable with `ARCHISIGN_DISABLE_SCHEDULERS=1` in tests/CI
+- Schedulers (`server/jobs/scheduler.ts`): hourly `expirySweep`, daily `integrityCheck` (alerts admins on failure); disable with `ARCHISIGN_DISABLE_SCHEDULERS=1` in tests/CI
 
 ## Authentication & Authorization
 - **Admin**: Google Workspace OAuth 2.0 via `server/services/GoogleAuthService.ts`; OIDC discovery is lazy (first `/api/login`), memoized 1h
@@ -130,6 +150,8 @@ Authoritative spec: `docs/INTER_APP_CONTRACT_v1.0.md` (includes v1.3 contacts ch
 | ARCHISIGN_SIGNED_URL_SECRET             | secret | No          | HMAC secret for /signed-pdf-fetch URLs; falls back to `ARCHISIGN_WEBHOOK_SECRET` |
 | ARCHISIGN_RETENTION_REMEDIATION_CONTACT | env    | No          | Email returned in 410 retention_breach + retention_breach event body        |
 | ARCHISIGN_DISABLE_SCHEDULERS            | env    | No          | Set to `1` to disable expirySweep + integrityCheck (test/CI)                |
+| ARCHISIGN_ALERT_EMAILS                  | env    | No          | CSV of admin alert recipients (default `help@renosud.com`; empty disables)   |
+| ARCHISIGN_ALERT_MIN_INTERVAL_MINUTES    | env    | No          | Minimum minutes between alert emails of the same type (default 60)          |
 | ARCHISIGN_TEST_SANDBOX                  | env    | No          | Test/CI only: local files + recorded (unsent) emails; ignored in production |
 | ARCHISIGN_ALLOWED_EMAIL_DOMAIN          | env    | No          | Email domain admin sign-in is restricted to (default `renosud.com`)         |
 | ADMIN_EMAILS                            | env    | No          | CSV allowlist of admin emails (further narrowing on top of the domain rule) |

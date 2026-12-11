@@ -2,6 +2,7 @@ import { sendEmail, getGmailProfile } from "../gmail";
 import { downloadFile } from "../fileStorage";
 import { storage } from "../storage";
 import { buildSigningLink } from "./SecurityService";
+import { raiseAlertInBackground } from "./AlertService";
 
 export const RESEND_EMAIL_PROVIDER_TIMEOUT_MS = 60 * 1000;
 
@@ -61,6 +62,35 @@ export function wrapEmail(bodyContent: string, baseUrl: string, emailCfg: EmailS
       </div>
     </div>
   `;
+}
+
+/** Seams for tests; production always uses the real sender and alerter. */
+export const signerEmailDeps = {
+  send: sendEmail,
+  alert: raiseAlertInBackground,
+};
+
+type SignerEmailKind = "invitation" | "reminder" | "reply" | "verification code" | "signed copy";
+
+/**
+ * Sends an email to an external signer. A failure is reported to the office
+ * admins as a rate-limited alert (envelope id and email type only, never the
+ * address) and then rethrown so callers keep their existing failure handling.
+ */
+async function sendSignerEmail(
+  kind: SignerEmailKind,
+  envelopeId: number | undefined,
+  ...args: Parameters<typeof sendEmail>
+): Promise<Awaited<ReturnType<typeof sendEmail>>> {
+  try {
+    return await signerEmailDeps.send(...args);
+  } catch (err) {
+    signerEmailDeps.alert({
+      kind: "signer_email",
+      summary: `${kind} email failed for envelope ${envelopeId ?? "unknown"}`,
+    });
+    throw err;
+  }
 }
 
 interface SignerInfo {
@@ -145,7 +175,9 @@ export async function sendSigningInvitation(
     emailCfg,
   );
 
-  const result = await sendEmail(
+  const result = await sendSignerEmail(
+    "invitation",
+    envelope.id,
     signer.email,
     `[${emailCfg.firmName}] ${emailCfg.subjectPrefix} ${envelope.subject}`,
     htmlBody,
@@ -168,7 +200,9 @@ export async function sendResendInvitation(
     emailCfg,
   );
 
-  await sendEmail(
+  await sendSignerEmail(
+    "reminder",
+    envelope.id,
     signer.email,
     `[${emailCfg.firmName}] Reminder: ${emailCfg.subjectPrefix} ${envelope.subject}`,
     htmlBody,
@@ -193,7 +227,9 @@ export async function sendReplyNotification(
       <p>You may continue to <a href="${buildSigningLink(baseUrl, signer.accessToken)}">review and sign the document</a>.</p>
   `, baseUrl, emailCfg);
 
-  await sendEmail(
+  await sendSignerEmail(
+    "reply",
+    envelope.id,
     signer.email,
     `Re: [${emailCfg.firmName}] ${envelope.subject}`,
     htmlBody,
@@ -207,8 +243,11 @@ export async function sendOtpEmail(
   otp: string,
   baseUrl: string,
   emailCfg: EmailSettings,
+  envelopeId?: number,
 ): Promise<void> {
-  await sendEmail(
+  await sendSignerEmail(
+    "verification code",
+    envelopeId,
     signer.email,
     `[${emailCfg.firmName}] Your verification code: ${otp}`,
     wrapEmail(`
@@ -355,7 +394,9 @@ export async function sendCompletionNotifications(
   for (const s of signers) {
     try {
       const downloadUrl = `${baseUrl}/api/sign/${s.accessToken}/download`;
-      await sendEmail(
+      await sendSignerEmail(
+        "signed copy",
+        envelope.id,
         s.email,
         `[${emailCfg.firmName}] Document signed: ${envelope.subject}`,
         wrapEmail(`

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Database, Shield, Link2, Copy, Check, ChevronLeft, CheckCircle2, RefreshCw, ListChecks } from "lucide-react";
+import { AlertTriangle, Database, Shield, Link2, Copy, Check, ChevronLeft, CheckCircle2, RefreshCw, ListChecks, CalendarClock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 
@@ -71,6 +71,7 @@ Run an application, security and integration audit of Archisign before publishin
 - SIGTERM/SIGINT trigger a single graceful shutdown with a forced-exit timeout.
 - JSON body limits are enforced: 25 MB only where ArchiDoc PDF payloads require it, 5 MB elsewhere, with a structured 413 response.
 - Schedulers start once (hourly expiry sweep, daily retention integrity check) and are disabled by \`ARCHISIGN_DISABLE_SCHEDULERS=1\`.
+- Admin alerts (\`AlertService\`): integrity-check failures, dead-lettered webhooks and failed signer emails email \`ARCHISIGN_ALERT_EMAILS\` at most once per type per window; bodies contain no personal data.
 
 ### 3. Route inventory and structure
 - List every route in \`server/routes.ts\`, \`server/routes/*.ts\`, \`server/services/GoogleAuthService.ts\` and \`server/replit_integrations/*\`. Confirm each is reachable and returns correct status codes.
@@ -175,6 +176,7 @@ Run a data persistence and recovery audit of Archisign before publishing. Use de
 - Soft-delete sets \`deleted_at\` only; restore clears it; child records are untouched.
 - JSON backup (\`POST /api/backups\`) exports envelopes with signers, settings and rollback versions to Object Storage; download returns the same content; delete removes the record and the object.
 - Replit checkpoints cover code and the development database; confirm the production database has its own backup/restore path.
+- Run \`npx tsx scripts/backup-restore-drill.ts --fresh\` (development) and report its RESULT; report the age of the newest production backup and whether its file still exists in Object Storage.
 - Rollback ledger entries support create, edit (label, note, status active/superseded) and delete.
 
 ### 9. Settings
@@ -430,6 +432,50 @@ export default function PreDeployment() {
                   <li><strong>DATA PROTECTION</strong>: Backup r&eacute;cent (&lt;24h), soft-delete fonctionnel, endpoints recovery OK</li>
                   <li>Les <strong>WARN</strong> sont acceptables mais doivent &ecirc;tre document&eacute;s</li>
                 </ul>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-start gap-3">
+              <CalendarClock className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+              <div className="space-y-3 text-sm">
+                <h3 className="font-semibold" data-testid="text-release-checklist">Checklist de publication &amp; contr&ocirc;les r&eacute;currents</h3>
+                <div>
+                  <p className="font-medium">&Agrave; chaque publication</p>
+                  <ol className="list-decimal pl-5 space-y-1" data-testid="list-release-checklist">
+                    <li>Note de changement : ce qui change et pourquoi</li>
+                    <li>Niveau de risque : faible (texte/UI), moyen (comportement), &eacute;lev&eacute; (sch&eacute;ma, signature, tampon PDF, API partenaires, authentification)</li>
+                    <li>Pre-Publish Gate GO ; risque &eacute;lev&eacute; : les trois audits en plus</li>
+                    <li>Point de retour : noter le checkpoint et prendre un snapshot de la base</li>
+                    <li>Apr&egrave;s publication : contr&ocirc;le de disponibilit&eacute;, puis surveiller les logs 15&ndash;30 minutes et les e-mails d&apos;alerte</li>
+                  </ol>
+                </div>
+                <div>
+                  <p className="font-medium">Automatique</p>
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li>Alertes e-mail aux administrateurs (max. une par type et par heure) : &eacute;chec du contr&ocirc;le d&apos;int&eacute;grit&eacute; nocturne, webhooks abandonn&eacute;s apr&egrave;s toutes les tentatives, e-mails signataires non envoy&eacute;s</li>
+                    <li>Analyse hebdomadaire des d&eacute;pendances sur GitHub (lundi) : ouvre un ticket <code className="px-1 rounded bg-muted text-xs font-mono">dependency-audit</code> en cas de faille haute ou critique</li>
+                  </ul>
+                </div>
+                <div>
+                  <p className="font-medium">Chaque mois</p>
+                  <p>
+                    Exercice de restauration : <code className="px-1 rounded bg-muted text-xs font-mono">npx tsx scripts/backup-restore-drill.ts --fresh</code>{" "}
+                    restaure la derni&egrave;re sauvegarde dans une base jetable et v&eacute;rifie les comptes et les empreintes des documents sign&eacute;s. R&eacute;sultat attendu : PASS.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium">Chaque trimestre</p>
+                  <ul className="list-disc pl-5 space-y-1" data-testid="list-quarterly-review">
+                    <li>Mettre &agrave; jour le mod&egrave;le de menaces</li>
+                    <li>Revoir les acc&egrave;s du personnel et des partenaires</li>
+                    <li>Renouveler les secrets (session, webhooks, URL sign&eacute;es, cl&eacute;s API partenaires)</li>
+                    <li>Test de charge : gros PDF et longues cha&icirc;nes de continuation</li>
+                  </ul>
+                </div>
               </div>
             </div>
           </CardContent>

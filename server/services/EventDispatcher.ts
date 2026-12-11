@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { storage } from "../storage";
 import { signV1, signV2, isV2Enabled, V2_TIMESTAMP_HEADER } from "./WebhookSignature";
 import { safeFetch } from "../utils/ssrfGuard";
+import { raiseAlertInBackground } from "./AlertService";
 import type { Envelope, WebhookDelivery } from "@shared/schema";
 
 export type CanonicalEvent =
@@ -165,6 +166,17 @@ async function attemptDelivery(webhookUrl: string, body: string, headers: Record
 }
 
 /**
+ * A dead-lettered delivery has failed every retry: tell the office admins
+ * (rate-limited). The summary carries ids and status only, not the URL.
+ */
+function alertDeadLetter(event: string, envelopeId: number, deliveryId: number, attempts: number, statusCode: number | null): void {
+  raiseAlertInBackground({
+    kind: "webhook_delivery",
+    summary: `${event} for envelope ${envelopeId} gave up after ${attempts} attempt(s) (${statusCode ? `HTTP ${statusCode}` : "no response"}); delivery ${deliveryId} is dead-lettered`,
+  });
+}
+
+/**
  * Idempotent event emission with persistent ledger.
  *  - Records every attempt to webhook_deliveries (eventId-keyed unique)
  *  - Dual-emit: v1 by default, v2 when tenant is in ARCHISIGN_WEBHOOK_V2_TENANTS
@@ -241,6 +253,7 @@ export async function emitEvent(opts: EmitOptions): Promise<EmitResult> {
     if (!result.retryable) {
       console.error(`[EventDispatcher] Non-retryable ${result.statusCode} from ${opts.webhookUrl} (event=${event} eventId=${eventId})`);
       const dead = await storage.markWebhookDeliveryDeadLettered(delivery.id, result.error || `non-retryable ${result.statusCode}`);
+      alertDeadLetter(event, opts.envelope.id, delivery.id, dead?.attempts ?? attempt, result.statusCode);
       return { eventId, delivered: false, deliveryId: delivery.id, finalState: "dead_lettered", attempts: dead?.attempts ?? attempt };
     }
 
@@ -252,6 +265,7 @@ export async function emitEvent(opts: EmitOptions): Promise<EmitResult> {
 
   console.error(`[EventDispatcher] All ${MAX_ATTEMPTS} attempts exhausted for ${opts.webhookUrl} (event=${event} eventId=${eventId})`);
   const dead = await storage.markWebhookDeliveryDeadLettered(delivery.id, lastResult.error || "max attempts exhausted");
+  alertDeadLetter(event, opts.envelope.id, delivery.id, dead?.attempts ?? MAX_ATTEMPTS, lastResult.statusCode);
   return { eventId, delivered: false, deliveryId: delivery.id, finalState: "dead_lettered", attempts: dead?.attempts ?? MAX_ATTEMPTS };
 }
 
