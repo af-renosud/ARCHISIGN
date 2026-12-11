@@ -3,8 +3,9 @@
 # full Playwright suite against a dedicated, self-managed test server.
 # Stops at the first failure and prints a GO / NO-GO summary with timings.
 #
-# The browser test server runs in development mode with the E2E auth bypass
-# and schedulers disabled. It must never point at production data.
+# The browser test server runs in development mode with the E2E auth bypass,
+# schedulers disabled and the local file/email sandbox. It must never point at
+# production data. The same script runs in GitHub Actions (.github/workflows/ci.yml).
 #
 # Usage: ./scripts/pre-publish-check.sh
 # Env overrides: E2E_PORT (default 5055), E2E_CHROMIUM_PATH, E2E_SERVER_TIMEOUT (seconds, default 120)
@@ -15,6 +16,9 @@ cd "$(dirname "$0")/.."
 E2E_PORT="${E2E_PORT:-5055}"
 E2E_SERVER_TIMEOUT="${E2E_SERVER_TIMEOUT:-120}"
 LOG_DIR="generated-artifacts/pre-publish"
+# Files and emails from the browser tests stay here: no Object Storage writes
+# and no real emails (see server/testSandbox.ts).
+SANDBOX_DIR="$(pwd)/generated-artifacts/test-sandbox"
 mkdir -p "$LOG_DIR"
 
 if [ "${NODE_ENV:-}" = "production" ] || [ "${REPLIT_DEPLOYMENT:-}" = "1" ]; then
@@ -94,17 +98,18 @@ browser_tests() {
   # Runs inside the tee pipeline's subshell, so it needs its own cleanup trap.
   trap stop_server EXIT
   if [ -z "$E2E_CHROMIUM_PATH" ]; then
-    echo "No system chromium found; set E2E_CHROMIUM_PATH." >&2
-    return 1
+    echo "No system chromium found; using Playwright's bundled browser (npx playwright install chromium)."
   fi
   if curl -s -o /dev/null "http://localhost:$E2E_PORT/health"; then
     echo "Port $E2E_PORT is already in use; set E2E_PORT to a free port." >&2
     return 1
   fi
 
-  echo "Starting dedicated test server on port $E2E_PORT (development mode, auth bypass, schedulers off)..."
+  echo "Starting dedicated test server on port $E2E_PORT (development mode, auth bypass, schedulers off, local file/email sandbox)..."
+  rm -rf "$SANDBOX_DIR"
   NODE_ENV=development PORT="$E2E_PORT" E2E_AUTH_BYPASS=1 ARCHISIGN_DISABLE_SCHEDULERS=1 \
     ARCHIDOC_API_KEY="$E2E_ARCHIDOC_KEY" \
+    ARCHISIGN_TEST_SANDBOX=1 ARCHISIGN_TEST_STORAGE_DIR="$SANDBOX_DIR" \
     setsid npx tsx server/index.ts > "$LOG_DIR/test-server.log" 2>&1 &
   SERVER_PID=$!
 

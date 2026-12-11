@@ -1,5 +1,10 @@
 import { objectStorageClient } from "./replit_integrations/object_storage/objectStorage";
 import type { Response } from "express";
+import { isTestSandbox, sandboxDelete, sandboxExists, sandboxRead, sandboxWrite } from "./testSandbox";
+
+function uploadName(urlPath: string): string {
+  return urlPath.replace(/^\/uploads\//, "");
+}
 
 function getBucketAndPrefix(): { bucketName: string; prefix: string } {
   const dir = process.env.PRIVATE_OBJECT_DIR || "";
@@ -13,6 +18,10 @@ function getBucketAndPrefix(): { bucketName: string; prefix: string } {
 export async function uploadFile(fileName: string, data: Buffer, contentType: string = "application/pdf"): Promise<string> {
   // Upload to Object Storage under the private dir
   // Returns the object path like "/uploads/filename.pdf" for DB storage
+  if (isTestSandbox()) {
+    await sandboxWrite("uploads", fileName, data);
+    return `/uploads/${fileName}`;
+  }
   const { bucketName, prefix } = getBucketAndPrefix();
   const objectName = `${prefix}uploads/${fileName}`;
   const bucket = objectStorageClient.bucket(bucketName);
@@ -24,6 +33,10 @@ export async function uploadFile(fileName: string, data: Buffer, contentType: st
 export async function downloadFile(urlPath: string): Promise<{ data: Buffer; contentType: string } | null> {
   // Download a file given its URL path (e.g. "/uploads/abc123.pdf")
   // Returns null if file doesn't exist
+  if (isTestSandbox()) {
+    const data = await sandboxRead("uploads", uploadName(urlPath));
+    return data ? { data, contentType: "application/pdf" } : null;
+  }
   try {
     const { bucketName, prefix } = getBucketAndPrefix();
     const fileName = urlPath.replace(/^\/uploads\//, "");
@@ -41,6 +54,7 @@ export async function downloadFile(urlPath: string): Promise<{ data: Buffer; con
 }
 
 export async function fileExists(urlPath: string): Promise<boolean> {
+  if (isTestSandbox()) return sandboxExists("uploads", uploadName(urlPath));
   try {
     const { bucketName, prefix } = getBucketAndPrefix();
     const fileName = urlPath.replace(/^\/uploads\//, "");
@@ -55,6 +69,14 @@ export async function fileExists(urlPath: string): Promise<boolean> {
 }
 
 export async function streamFileToResponse(urlPath: string, res: Response): Promise<boolean> {
+  if (isTestSandbox()) {
+    const data = await sandboxRead("uploads", uploadName(urlPath));
+    if (!data) return false;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Length", data.length);
+    res.end(data);
+    return true;
+  }
   try {
     const { bucketName, prefix } = getBucketAndPrefix();
     const fileName = urlPath.replace(/^\/uploads\//, "");
@@ -81,6 +103,7 @@ export async function streamFileToResponse(urlPath: string, res: Response): Prom
 }
 
 export async function deleteFile(urlPath: string): Promise<void> {
+  if (isTestSandbox()) return sandboxDelete("uploads", uploadName(urlPath));
   try {
     const { bucketName, prefix } = getBucketAndPrefix();
     const fileName = urlPath.replace(/^\/uploads\//, "");
@@ -95,6 +118,10 @@ export async function deleteFile(urlPath: string): Promise<void> {
 
 // For backups
 export async function uploadBackup(fileName: string, data: string): Promise<string> {
+  if (isTestSandbox()) {
+    await sandboxWrite("backups", fileName, data);
+    return fileName;
+  }
   const { bucketName, prefix } = getBucketAndPrefix();
   const objectName = `${prefix}backups/${fileName}`;
   const bucket = objectStorageClient.bucket(bucketName);
@@ -104,6 +131,10 @@ export async function uploadBackup(fileName: string, data: string): Promise<stri
 }
 
 export async function downloadBackup(fileName: string): Promise<string | null> {
+  if (isTestSandbox()) {
+    const data = await sandboxRead("backups", fileName);
+    return data ? data.toString("utf-8") : null;
+  }
   try {
     const { bucketName, prefix } = getBucketAndPrefix();
     const objectName = `${prefix}backups/${fileName}`;
@@ -119,6 +150,7 @@ export async function downloadBackup(fileName: string): Promise<string | null> {
 }
 
 export async function deleteBackupFile(fileName: string): Promise<void> {
+  if (isTestSandbox()) return sandboxDelete("backups", fileName);
   try {
     const { bucketName, prefix } = getBucketAndPrefix();
     const objectName = `${prefix}backups/${fileName}`;

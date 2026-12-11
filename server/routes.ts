@@ -163,6 +163,13 @@ export async function registerRoutes(
   // with a valid OIDC session could still receive their profile JSON and
   // the frontend would render the admin shell.
 
+  if (process.env.ARCHISIGN_TEST_SANDBOX === "1") {
+    const { isTestSandbox } = await import("./testSandbox");
+    console.warn(isTestSandbox()
+      ? "[SANDBOX] ARCHISIGN_TEST_SANDBOX is enabled — files stay on local disk and emails are recorded, not sent. Test use only."
+      : "[SANDBOX] ARCHISIGN_TEST_SANDBOX ignored outside development/test.");
+  }
+
   // E2E auth bypass — gated by env var, refuses to engage in production.
   // When set, every request looks authenticated as a synthetic admin user so
   // Playwright can drive admin-only routes without an OIDC round-trip.
