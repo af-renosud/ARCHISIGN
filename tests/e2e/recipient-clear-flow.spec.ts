@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 
 // Browser-only fixtures: all signer API requests intercepted; no envelope, mail or DB writes.
-async function fixture(page: Page, options: { pages?: number; combined?: boolean; resumed?: number[]; allSigned?: boolean } = {}) {
+async function fixture(page: Page, options: { pages?: number; combined?: boolean; resumed?: number[]; allSigned?: boolean; progress?: { signed: number; total: number } } = {}) {
   const pages = options.pages ?? 3;
   const pdf = await PDFDocument.create();
   for (let i = 1; i <= pages; i++) pdf.addPage([595, 842]).drawText(`Review drawing ${i}`, { x: 50, y: 750 });
@@ -17,8 +17,9 @@ async function fixture(page: Page, options: { pages?: number; combined?: boolean
     ],
     signingFlow: { reviewPageNumbers: Array.from({ length: pages - 1 }, (_, i) => i + 1), finalPageNumber: pages, finalPageInitialsRequired: !!options.combined, signaturePageNumbers: [1] },
     allSignersSigned: false,
+    ...(options.progress ? { signerProgress: options.progress } : {}),
   };
-  const calls: { initials: number[]; signs: any[]; failInitial: boolean; failSign: boolean } = { initials: [], signs: [], failInitial: false, failSign: false };
+  const calls: { initials: number[]; signs: any[]; failInitial: boolean; failSign: boolean; failDocument: boolean; data: any } = { initials: [], signs: [], failInitial: false, failSign: false, failDocument: false, data };
   await page.route("**/api/sign/fixture/**", async route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("original-pdf")) return route.fulfill({ contentType: "application/pdf", body: bytes });
@@ -37,7 +38,7 @@ async function fixture(page: Page, options: { pages?: number; combined?: boolean
       return route.fulfill({ json: { success: true } });
     }
     if (path.endsWith("/query")) return route.fulfill({ json: { success: true } });
-    if (path.endsWith("/document")) return route.fulfill({ json: data });
+    if (path.endsWith("/document")) return calls.failDocument ? route.fulfill({ status: 503, json: { message: "Unavailable" } }) : route.fulfill({ json: data });
     return route.fulfill({ status: 404 });
   });
   await page.goto("/sign/fixture/document");
@@ -101,4 +102,25 @@ test("resumed review, failures and backward navigation retain progress", async (
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Signature not saved");
   await expect(page.getByRole("button", { name: "Agree & sign document" })).toBeEnabled();
   expect(calls.initials).toEqual([2]);
+});
+
+test("check document status reports signer progress and reveals the download once everyone has signed", async ({ page }) => {
+  const calls = await fixture(page, { pages: 1, progress: { signed: 0, total: 2 } });
+  await page.getByRole("button", { name: "Review & sign document" }).click();
+  calls.data.signerProgress = { signed: 1, total: 2 };
+  await page.getByRole("button", { name: "Agree & sign document" }).click();
+  await expect(page.getByTestId("text-signer-progress")).toHaveText("1 of 2 signers have signed.");
+  const check = page.getByTestId("button-check-status");
+  await check.click();
+  await expect(page.getByTestId("text-status-checked")).toContainText("Status checked at");
+  await page.screenshot({ path: "test-results/recipient-status-check.png" });
+  calls.failDocument = true;
+  await check.click();
+  await expect(page.getByTestId("text-status-checked")).toContainText("could not check the status");
+  calls.failDocument = false;
+  calls.data.signerProgress = { signed: 2, total: 2 };
+  calls.data.allSignersSigned = true;
+  calls.data.envelope.signedPdfUrl = "/api/sign/fixture/download";
+  await check.click();
+  await expect(page.getByTestId("button-download-signed-pdf")).toBeVisible();
 });

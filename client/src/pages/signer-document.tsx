@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowRight, CheckCircle2, PenTool, MessageSquare, ChevronLeft, FileText, Lock, ShieldCheck, Download } from "lucide-react";
+import { ArrowRight, CheckCircle2, PenTool, MessageSquare, ChevronLeft, FileText, Lock, ShieldCheck, Download, RefreshCw } from "lucide-react";
 import type { Signer, Envelope } from "@shared/schema";
 import { FittedSignatureText } from "@/components/fitted-signature-text";
 import { LockedPageView } from "@/components/locked-page-view";
@@ -31,6 +31,7 @@ type DocumentInfo = {
   initialed: number[];
   placedFields?: PlacedField[];
   allSignersSigned?: boolean;
+  signerProgress?: { signed: number; total: number };
   signingFlow?: {
     reviewPageNumbers: number[];
     finalPageNumber: number;
@@ -59,6 +60,10 @@ export default function SignerDocument() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const consentHeadingRef = useRef<HTMLHeadingElement>(null);
   const confirmingRef = useRef(false);
+
+  const [statusCheckedAt, setStatusCheckedAt] = useState<Date | null>(null);
+  const [statusCheckFailed, setStatusCheckFailed] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
 
   const { data: docInfo, isLoading, isError, refetch } = useQuery<DocumentInfo>({
     queryKey: ["/api/sign", token, "document"],
@@ -175,6 +180,15 @@ export default function SignerDocument() {
     onSettled: () => { confirmingRef.current = false; },
   });
 
+  const checkStatus = async () => {
+    setCheckingStatus(true);
+    setStatusCheckFailed(false);
+    const result = await refetch();
+    setCheckingStatus(false);
+    if (result.isError) setStatusCheckFailed(true);
+    else setStatusCheckedAt(new Date());
+  };
+
   if (isLoading) {
     return <div className="min-h-[100dvh] bg-background p-4" role="status" aria-label="Loading document">
       <div className="max-w-5xl mx-auto space-y-4"><Skeleton className="h-16 w-full" /><Skeleton className="h-[65vh] w-full" /></div>
@@ -217,7 +231,17 @@ export default function SignerDocument() {
             <Download className="h-4 w-4 mr-2" />Download signed copy
           </Button> : <>
             <p className="text-sm text-muted-foreground">{docInfo.allSignersSigned ? "The signed copy is being prepared." : "A signed copy will be available here once everyone has signed and the file is ready."}</p>
-            <Button variant="outline" onClick={() => void refetch()}>Check document status</Button>
+            {docInfo.signerProgress && docInfo.signerProgress.total > 0 && <p className="text-sm font-medium" data-testid="text-signer-progress">
+              {docInfo.signerProgress.signed} of {docInfo.signerProgress.total} {docInfo.signerProgress.total === 1 ? "signer has" : "signers have"} signed.
+            </p>}
+            <Button variant="outline" disabled={checkingStatus} onClick={checkStatus} data-testid="button-check-status">
+              <RefreshCw className={`h-4 w-4 mr-2${checkingStatus ? " animate-spin" : ""}`} aria-hidden="true" />
+              {checkingStatus ? "Checking…" : "Check document status"}
+            </Button>
+            <p className="text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="text-status-checked">
+              {statusCheckFailed ? "We could not check the status just now. Please try again."
+                : statusCheckedAt ? `Status checked at ${statusCheckedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.` : ""}
+            </p>
           </>}
         </CardContent></Card>
       </div>

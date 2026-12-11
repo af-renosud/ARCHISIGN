@@ -973,6 +973,10 @@ export async function registerRoutes(
       placedFields,
       signingFlow: signingFlow(signerAnnotations, envelope.totalPages),
       allSignersSigned: envelope.signers.length > 0 && envelope.signers.every(s => !!s.signedAt),
+      signerProgress: {
+        signed: envelope.signers.filter(s => !!s.signedAt).length,
+        total: envelope.signers.length,
+      },
     });
   }));
 
