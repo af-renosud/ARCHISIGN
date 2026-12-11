@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Shield, FileSignature, Lock, Eye, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import archisignLogo from "@assets/Generated_Image_February_13__2026_-_7_21AM-removebg-preview_1770963731125.png";
+import archisignLogo from "@/assets/archisign-logo.png";
 
 type DenialNotice = {
   code: string;

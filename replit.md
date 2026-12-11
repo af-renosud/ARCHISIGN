@@ -51,6 +51,10 @@ When the user types `run pre-publish checks` in the Agent chat:
 
 If the user also asks, run `run pre-deployment audits` (below) afterwards. Never publish as part of this command.
 
+**GitHub CI:** `.github/workflows/ci.yml` (repo `af-renosud/ARCHISIGN`) runs the same gate on every push and pull request. It uses a throwaway Postgres 16 service, adds `npm audit --omit=dev --audit-level=high`, and uploads logs and screenshots on failure. Results are in the repo's **Actions** tab ("Pre-publish checks"). It uses no real secrets. The Replit GitHub connection lacks the `workflow` permission, so changes to `.github/workflows/*` must be committed by a person (GitHub web editor or an authorised push), not pushed by the agent.
+
+**Test sandbox:** `ARCHISIGN_TEST_SANDBOX=1` (honoured only when `NODE_ENV` is development/test) stores files under `ARCHISIGN_TEST_STORAGE_DIR` (default `generated-artifacts/test-sandbox`) instead of Object Storage. It also records outgoing emails to `outbox.jsonl` (recipient and subject only) instead of sending them via Gmail. The gate enables it for its test server, so browser tests never send real email.
+
 ### Pre-deployment audit chat commands
 The three audit prompts live in `client/src/pages/pre-deployment.tsx` (Settings → Pre-Deployment Checks). When the user types one of these commands in the Agent chat, read the matching constant from that file and execute it as the full instruction (do not paraphrase from memory; the file is the source of truth):
 
@@ -112,6 +116,7 @@ Authoritative spec: `docs/INTER_APP_CONTRACT_v1.0.md` (includes v1.3 contacts ch
 | ARCHISIGN_SIGNED_URL_SECRET             | secret | No          | HMAC secret for /signed-pdf-fetch URLs; falls back to `ARCHISIGN_WEBHOOK_SECRET` |
 | ARCHISIGN_RETENTION_REMEDIATION_CONTACT | env    | No          | Email returned in 410 retention_breach + retention_breach event body        |
 | ARCHISIGN_DISABLE_SCHEDULERS            | env    | No          | Set to `1` to disable expirySweep + integrityCheck (test/CI)                |
+| ARCHISIGN_TEST_SANDBOX                  | env    | No          | Test/CI only: local files + recorded (unsent) emails; ignored in production |
 | ARCHISIGN_ALLOWED_EMAIL_DOMAIN          | env    | No          | Email domain admin sign-in is restricted to (default `renosud.com`)         |
 | ADMIN_EMAILS                            | env    | No          | CSV allowlist of admin emails (further narrowing on top of the domain rule) |
 | SESSION_SECRET                          | secret | Yes         | Express session secret                                                      |
