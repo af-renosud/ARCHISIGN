@@ -1,5 +1,5 @@
 import { LayoutDashboard, Plus, Settings, Mail, Shield, History, Database, ChevronRight, LogOut, Users, Lightbulb } from "lucide-react";
-import archisignLogo from "@assets/Generated_Image_February_13__2026_-_7_21AM-removebg-preview_1770963731125.png";
+import archisignLogo from "@/assets/archisign-logo.png";
 import { useLocation, useSearch, Link } from "wouter";
 import {
   Sidebar,
