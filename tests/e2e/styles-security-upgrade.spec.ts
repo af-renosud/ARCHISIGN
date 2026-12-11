@@ -3,6 +3,9 @@ import { test, expect } from "@playwright/test";
 // Verify the real generated stylesheet without bypassing authentication or
 // creating database records.
 test("security toolchain upgrade preserves theme and component utilities", async ({ page }) => {
+  // Force the signed-out view even when the test server runs with the E2E
+  // auth bypass, so the login page (and the real stylesheet) renders.
+  await page.route("**/api/auth/user", route => route.fulfill({ status: 401, json: { message: "Unauthorized" } }));
   await page.goto("/");
   await expect(page.getByText("Secure Document Signing for Architecture Professionals")).toBeVisible();
   const styles = await page.evaluate(() => {

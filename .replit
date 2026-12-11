@@ -14,6 +14,14 @@ localPort = 5001
 externalPort = 3000
 
 [[ports]]
+localPort = 5055
+externalPort = 3003
+
+[[ports]]
+localPort = 5056
+externalPort = 4200
+
+[[ports]]
 localPort = 5100
 externalPort = 3001
 
@@ -41,6 +49,10 @@ author = "agent"
 task = "workflow.run"
 args = "Start application"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "pre-publish"
+
 [[workflows.workflow]]
 name = "Start application"
 author = "agent"
@@ -49,6 +61,17 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[[workflows.workflow]]
+name = "pre-publish"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "./scripts/pre-publish-check.sh"
+
+[workflows.workflow.metadata]
+isValidation = true
 
 [agent]
 integrations = ["javascript_database:1.0.0", "google-mail:1.0.0", "javascript_log_in_with_replit:2.0.0", "javascript_object_storage:2.0.0"]

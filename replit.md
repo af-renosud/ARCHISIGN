@@ -30,6 +30,7 @@ For implementation details and dependency versions, check current source and `pa
 | `npm run db:push`  | `drizzle-kit push` — push schema to DB (no migrations) |
 | `./scripts/run-node-tests.sh` | Run all server Node test suites; also invoked by `scripts/post-merge.sh` |
 | `npx playwright test` | Run browser suites against an already-running test server; see testing guidance below |
+| `./scripts/pre-publish-check.sh` | Full pre-publish gate (typecheck, build, Node tests, Playwright with its own test server) |
 
 Workflow `Start application` runs `npm run dev`. `.replit` configures deployment target `gce` (Reserved VM), `npm run build`, and `node ./dist/index.cjs` (port 5000 → 80). The port binds before route setup; `GET /health` is DB-free and is not a database-readiness check.
 
@@ -38,7 +39,17 @@ Workflow `Start application` runs `npm run dev`. `.replit` configures deployment
 - `playwright.config.ts` does not start a server. Set `E2E_BASE_URL` to the test server; on NixOS, use `E2E_CHROMIUM_PATH=$(which chromium)` for the system browser.
 - Admin browser tests need a dedicated development/test server with `E2E_AUTH_BYPASS=1`; disable scheduled jobs with `ARCHISIGN_DISABLE_SCHEDULERS=1`. These tests can write data: do not target production.
 - `scripts/post-merge.sh` installs dependencies, pushes the schema, then runs Node tests. It does **not** run TypeScript or Playwright checks.
-- The configured deployment build does **not** run the test suites automatically. Post-merge checks are not a pre-deployment test gate.
+- The configured deployment build does **not** run the test suites automatically. Post-merge checks are not a pre-deployment test gate; use the pre-publish gate below.
+
+### Pre-publish checks
+`./scripts/pre-publish-check.sh` is the pre-publish gate (also the `pre-publish` validation step). In order, it runs typecheck, production build, all server Node tests, then the full Playwright suite. The browser suite runs against a test server the script starts and stops on `E2E_PORT` (default 5055), with auth bypass on, schedulers off and a throwaway partner API key. It stops at the first failure and prints GO / NO-GO with per-step timings; logs go to `generated-artifacts/pre-publish/`. It refuses to run in production.
+
+When the user types `run pre-publish checks` in the Agent chat:
+1. Run the gate script.
+2. Run the dependency audit, the code-security (SAST) scan and the personal-data (HoundDog) scan.
+3. Report one combined GO / NO-GO: GO only if the gate passes and no scan reports a critical or high finding.
+
+If the user also asks, run `run pre-deployment audits` (below) afterwards. Never publish as part of this command.
 
 ### Pre-deployment audit chat commands
 The three audit prompts live in `client/src/pages/pre-deployment.tsx` (Settings → Pre-Deployment Checks). When the user types one of these commands in the Agent chat, read the matching constant from that file and execute it as the full instruction (do not paraphrase from memory; the file is the source of truth):

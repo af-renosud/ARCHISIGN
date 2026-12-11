@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Database, Shield, Link2, Copy, Check, ChevronLeft, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Database, Shield, Link2, Copy, Check, ChevronLeft, CheckCircle2, RefreshCw, ListChecks } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
+
+const PRE_PUBLISH_COMMAND = "run pre-publish checks";
 
 const DATABASE_AUDIT_PROMPT = `## ARCHISIGN — DATABASE AUDIT (Pre-Deployment)
 
@@ -289,6 +291,7 @@ export default function PreDeployment() {
             </p>
             <p className="text-sm mt-2" data-testid="text-chat-commands">
               <strong>Raccourcis chat Agent:</strong>{" "}
+              <code className="px-1 rounded bg-muted text-xs font-mono">{PRE_PUBLISH_COMMAND}</code> (gate automatis&eacute;),{" "}
               <code className="px-1 rounded bg-muted text-xs font-mono">run database audit</code>,{" "}
               <code className="px-1 rounded bg-muted text-xs font-mono">run application audit</code>,{" "}
               <code className="px-1 rounded bg-muted text-xs font-mono">run data persistence audit</code>,{" "}
@@ -316,6 +319,31 @@ export default function PreDeployment() {
                 {regenCopied ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
                 {regenCopied ? "Copied" : "Copy Instruction"}
               </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-primary/40">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-center gap-3">
+                <div className="p-1.5 rounded bg-primary/10">
+                  <ListChecks className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-bold" data-testid="text-pre-publish-gate">0. Pre-Publish Gate (automatis&eacute;)</h3>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Tests &amp; scans avant chaque publication</p>
+                </div>
+              </div>
+              <CopyButton text={PRE_PUBLISH_COMMAND} label="Pre-Publish Gate" />
+            </div>
+            <div className="bg-muted/50 rounded-md p-3 space-y-2">
+              <p className="text-sm text-muted-foreground font-mono">
+                Ex&eacute;cute dans l&apos;ordre: TypeScript, build de production, tests serveur, tests navigateur complets (serveur de test d&eacute;di&eacute;, jamais la production), puis scans d&eacute;pendances, s&eacute;curit&eacute; du code et donn&eacute;es personnelles.
+              </p>
+              <p className="text-sm text-muted-foreground font-mono">
+                S&apos;arr&ecirc;te au premier &eacute;chec et donne un verdict GO / NO-GO. Script: <code className="px-1 rounded bg-muted text-xs">./scripts/pre-publish-check.sh</code>
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -393,6 +421,7 @@ export default function PreDeployment() {
               <div className="space-y-2">
                 <h3 className="font-semibold" data-testid="text-deployment-criteria">Crit&egrave;res de d&eacute;ploiement</h3>
                 <ul className="text-sm space-y-1.5">
+                  <li>Le <strong>Pre-Publish Gate</strong> doit afficher &quot;GO&quot; (aucun test en &eacute;chec, aucune faille critique ou haute)</li>
                   <li>Les <strong>trois audits</strong> doivent afficher &quot;GO&quot; ou &quot;READY FOR DEPLOYMENT&quot;</li>
                   <li>Aucun <strong>CRITICAL BLOCKER</strong> ou <strong>SILENT DATA LOSS</strong> ne doit &ecirc;tre pr&eacute;sent</li>
                   <li><strong>DATA PROTECTION</strong>: Backup r&eacute;cent (&lt;24h), soft-delete fonctionnel, endpoints recovery OK</li>
