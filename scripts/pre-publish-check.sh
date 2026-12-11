@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pre-publish gate: typecheck -> production build -> server Node tests ->
+# Pre-publish gate: lockfile URL check -> typecheck -> production build -> server Node tests ->
 # full Playwright suite against a dedicated, self-managed test server.
 # Stops at the first failure and prints a GO / NO-GO summary with timings.
 #
@@ -138,6 +138,7 @@ browser_tests() {
 }
 
 echo "ArchiSign pre-publish gate — $(date -u +"%Y-%m-%d %H:%M:%SZ")"
+run_step "Lockfile URLs" node scripts/normalize-lockfile.mjs --check
 run_step "Typecheck" npm run check
 run_step "Production build" npm run build
 run_step "Server tests" ./scripts/run-node-tests.sh
