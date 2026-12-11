@@ -411,7 +411,12 @@ export async function setupAuth(app: Express): Promise<void> {
       res.clearCookie("connect.sid", { path: "/" });
       res.redirect("/login");
     };
-    (req as any).logout?.((err: unknown) => {
+    const logout = (req as any).logout as ((cb: (err: unknown) => void) => void) | undefined;
+    if (!logout) {
+      finish();
+      return;
+    }
+    logout.call(req, (err: unknown) => {
       if (err) {
         console.warn(`[AUTH] req.logout failed during /api/logout: ${err}`);
       }
@@ -421,7 +426,7 @@ export async function setupAuth(app: Express): Promise<void> {
       } else {
         finish();
       }
-    }) ?? finish();
+    });
   });
 }
 

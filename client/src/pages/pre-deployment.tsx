@@ -339,10 +339,13 @@ export default function PreDeployment() {
             </div>
             <div className="bg-muted/50 rounded-md p-3 space-y-2">
               <p className="text-sm text-muted-foreground font-mono">
-                Ex&eacute;cute dans l&apos;ordre: TypeScript, build de production, tests serveur, tests navigateur complets (serveur de test d&eacute;di&eacute;, jamais la production), puis scans d&eacute;pendances, s&eacute;curit&eacute; du code et donn&eacute;es personnelles.
+                Ex&eacute;cute dans l&apos;ordre: TypeScript, lint (promesses non g&eacute;r&eacute;es, r&egrave;gles React, donn&eacute;es personnelles dans les logs), aper&ccedil;u des changements de base de donn&eacute;es (NO-GO si suppression ou changement de type non confirm&eacute;), build de production, tests serveur, tests navigateur complets (serveur de test d&eacute;di&eacute;, jamais la production), puis scans d&eacute;pendances, s&eacute;curit&eacute; du code et donn&eacute;es personnelles.
               </p>
               <p className="text-sm text-muted-foreground font-mono">
                 S&apos;arr&ecirc;te au premier &eacute;chec et donne un verdict GO / NO-GO. Script: <code className="px-1 rounded bg-muted text-xs">./scripts/pre-publish-check.sh</code>
+              </p>
+              <p className="text-sm text-muted-foreground font-mono">
+                Apr&egrave;s publication: v&eacute;rifier que l&apos;application et sa base r&eacute;pondent (<code className="px-1 rounded bg-muted text-xs">npx tsx scripts/check-readiness.ts &lt;URL publi&eacute;e&gt;</code>) puis contr&ocirc;ler les logs de production.
               </p>
             </div>
           </CardContent>

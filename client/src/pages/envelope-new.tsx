@@ -105,7 +105,7 @@ export default function EnvelopeNew() {
       return res.json();
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
       toast({ title: "Envelope created", description: "Your envelope has been created successfully." });
       navigate(`/envelopes/${data.id}`);
     },

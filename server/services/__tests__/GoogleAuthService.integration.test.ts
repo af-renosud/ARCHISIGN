@@ -170,7 +170,7 @@ class CookieJar {
   private cookies = new Map<string, string>();
   ingest(setCookieHeader: string | null) {
     if (!setCookieHeader) return;
-    const parts = setCookieHeader.split(/,(?=\s*[A-Za-z0-9_\-]+=)/);
+    const parts = setCookieHeader.split(/,(?=\s*[A-Za-z0-9_-]+=)/);
     for (const part of parts) {
       const [pair] = part.split(";");
       const eq = pair.indexOf("=");
@@ -203,7 +203,7 @@ async function call(
   if (cookie) headers["Cookie"] = cookie;
   const res = await fetch(baseUrl + path, { headers, redirect: "manual" });
   jar.ingest(res.headers.get("set-cookie"));
-  let body: any = null;
+  let body: any;
   try {
     body = await res.json();
   } catch {

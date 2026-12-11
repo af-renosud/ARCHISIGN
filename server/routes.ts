@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage, type DbExecutor } from "./storage";
-import { db } from "./db";
+import { db, pool } from "./db";
+import { buildReadinessHandler } from "./routes/readiness";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { insertRollbackVersionSchema, insertBackupSchema, createEnvelopeRequestSchema, createSignerRequestSchema, createApiEnvelopeRequestSchema, sendEnvelopeRequestSchema, wishlistCreateRequestSchema, wishlistUpdateRequestSchema } from "@shared/schema";
 import { z } from "zod";
@@ -156,6 +157,12 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Non-public database readiness check (token-gated; /health stays DB-free).
+  app.get("/ready", buildReadinessHandler({
+    secret: () => process.env.SESSION_SECRET,
+    ping: async () => { await pool.query("SELECT 1"); },
+  }));
+
   await setupAuth(app);
   // NOTE: `registerAuthRoutes(app)` is intentionally deferred until *after*
   // the admin guard is mounted below, so /api/auth/user is also subject to

@@ -126,7 +126,7 @@ export function LockedPageView({
   }, [pdfUrl, pageNumber]);
 
   useEffect(() => {
-    renderPage();
+    void renderPage(); // errors are caught inside and shown via renderError
   }, [renderPage]);
 
   useEffect(() => {

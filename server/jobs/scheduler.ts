@@ -132,7 +132,7 @@ export async function runIntegrityCheck(): Promise<{ scanned: number; breached: 
       scanned++;
       if (!env.signedPdfUrl) continue;
 
-      let exists = false;
+      let exists: boolean;
       try {
         exists = await fileExists(env.signedPdfUrl);
       } catch (err: any) {

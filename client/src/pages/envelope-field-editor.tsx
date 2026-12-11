@@ -314,7 +314,7 @@ export default function EnvelopeFieldEditor() {
     const pdfUrl = envelope?.originalPdfUrl;
     if (!pdfUrl || !totalPages) return;
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
         const workerUrl = (await import("pdfjs-dist/build/pdf.worker.mjs?url")).default;
@@ -345,7 +345,7 @@ export default function EnvelopeFieldEditor() {
       return vars;
     },
     onSuccess: (vars) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
       toast({
         title: "Placement updated",
         description:
@@ -417,8 +417,8 @@ export default function EnvelopeFieldEditor() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
       setLoaded(false);
       toast({
         title: "Signature placement approved",
@@ -467,7 +467,7 @@ export default function EnvelopeFieldEditor() {
         ]);
       }
       setAutoInitialIds(created.map((a) => a.id));
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
       toast({
         title: "Initials placed",
         description: `${created.length} initial box${created.length === 1 ? "" : "es"} added to page footers${skipped > 0 ? ` (${skipped} page${skipped === 1 ? "" : "s"} already had one)` : ""}. Drag any box to adjust it.`,
@@ -500,7 +500,7 @@ export default function EnvelopeFieldEditor() {
       const removed = new Set(ids);
       setFields((prev) => prev.filter((f) => !f.id || !removed.has(f.id)));
       setAutoInitialIds([]);
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
       toast({ title: "Initials removed", description: "Auto-placed footer initials were removed." });
     },
     onError: (err: Error) => {
@@ -511,12 +511,12 @@ export default function EnvelopeFieldEditor() {
   const saveMutation = useMutation({
     mutationFn: persistFields,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
       setLoaded(false);
       toast({ title: "Fields saved", description: "Annotation placements have been saved." });
     },
     onError: (err: Error) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
       toast({ title: "Save failed", description: err.message, variant: "destructive" });
     },
   });
@@ -526,16 +526,16 @@ export default function EnvelopeFieldEditor() {
   const saveAndSendMutation = useMutation({
     mutationFn: async (message: string) => {
       await persistFields();
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "annotations"] });
       try {
         await apiRequest("POST", `/api/envelopes/${id}/send`, { message });
       } catch (err: any) {
-        throw new Error(`SEND_FAILED:${err?.message ?? "Failed to send envelope"}`);
+        throw new Error(`SEND_FAILED:${err?.message ?? "Failed to send envelope"}`, { cause: err });
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
       setSendDialogOpen(false);
       setSendMessage("");
       toast({

@@ -206,7 +206,6 @@ export async function emitEvent(opts: EmitOptions): Promise<EmitResult> {
     lastStatusCode: null,
   });
 
-  let delivery: WebhookDelivery;
   if (!claimed) {
     const existing = await storage.getWebhookDeliveryByEventId(eventId);
     if (!existing) {
@@ -221,7 +220,7 @@ export async function emitEvent(opts: EmitOptions): Promise<EmitResult> {
     // Another caller is currently dispatching this eventId; do not duplicate.
     return { eventId, delivered: false, deliveryId: existing.id, finalState: "pending", attempts: existing.attempts };
   }
-  delivery = claimed;
+  const delivery: WebhookDelivery = claimed;
 
   let lastResult: { statusCode: number | null; error: string | null } = { statusCode: null, error: null };
 

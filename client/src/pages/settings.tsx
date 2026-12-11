@@ -36,7 +36,7 @@ export default function Settings() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
       toast({ title: "Settings saved", description: "Email templates will use the updated text." });
     },
     onError: (error: Error) => {

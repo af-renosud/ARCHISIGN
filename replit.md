@@ -30,9 +30,10 @@ For implementation details and dependency versions, check current source and `pa
 | `npm run db:push`  | `drizzle-kit push` — push schema to DB (no migrations) |
 | `./scripts/run-node-tests.sh` | Run all server Node test suites; also invoked by `scripts/post-merge.sh` |
 | `npx playwright test` | Run browser suites against an already-running test server; see testing guidance below |
-| `./scripts/pre-publish-check.sh` | Full pre-publish gate (typecheck, build, Node tests, Playwright with its own test server) |
+| `./scripts/pre-publish-check.sh` | Full pre-publish gate (typecheck, lint, DB-change preview, build, Node tests, Playwright with its own test server) |
+| `npx eslint .`     | Lint (also in the gate)                                |
 
-Workflow `Start application` runs `npm run dev`. `.replit` configures deployment target `gce` (Reserved VM), `npm run build`, and `node ./dist/index.cjs` (port 5000 → 80). The port binds before route setup; `GET /health` is DB-free and is not a database-readiness check.
+Workflow `Start application` runs `npm run dev`. `.replit` configures deployment target `gce` (Reserved VM), `npm run build`, and `node ./dist/index.cjs` (port 5000 → 80). The port binds before route setup; `GET /health` is DB-free and is not a database-readiness check (use the token-gated `GET /ready`).
 
 ### Testing and reconciliation
 - Run `npm run check`, `./scripts/run-node-tests.sh`, and relevant browser suites for code changes.
@@ -42,12 +43,20 @@ Workflow `Start application` runs `npm run dev`. `.replit` configures deployment
 - The configured deployment build does **not** run the test suites automatically. Post-merge checks are not a pre-deployment test gate; use the pre-publish gate below.
 
 ### Pre-publish checks
-`./scripts/pre-publish-check.sh` is the pre-publish gate (also the `pre-publish` validation step). In order, it runs typecheck, production build, all server Node tests, then the full Playwright suite. The browser suite runs against a test server the script starts and stops on `E2E_PORT` (default 5055), with auth bypass on, schedulers off and a throwaway partner API key. It stops at the first failure and prints GO / NO-GO with per-step timings; logs go to `generated-artifacts/pre-publish/`. It refuses to run in production.
+`./scripts/pre-publish-check.sh` is the pre-publish gate (also the `pre-publish` validation step). In order, it runs the lockfile URL check, typecheck, lint, the database-change preview, production build, all server Node tests, then the full Playwright suite. The browser suite runs against a test server the script starts and stops on `E2E_PORT` (default 5055), with auth bypass on, schedulers off and a throwaway partner API key. It stops at the first failure and prints GO / NO-GO with per-step timings; logs go to `generated-artifacts/pre-publish/`. It refuses to run in production.
+
+**Lint:** `npx eslint .` (`eslint.config.js`, type-aware via `tsconfig.eslint.json`). Enforces no unhandled promises (use `await`, `.catch`, or `void` for deliberate fire-and-forget), React hook rules, and blocks `console.*` calls that log personal-data fields (email, names, phone, IP, OTP, tokens); log record IDs or fixed reason codes instead. Style rules are off. Exceptions must be line-scoped `eslint-disable-next-line <rule> -- reason`. The linter is dev-only and is the only reason `minimatch`/`brace-expansion` are in the lockfile; a nested `package.json` override gives `minimatch` `brace-expansion` 5.x (the global 2.x pin breaks it), and the dependency-security test allows them only as dev packages at patched versions.
+
+**Database-change preview:** `npx tsx scripts/schema-preview.ts` is read-only. It prints what `db:push` would change in the database in `DATABASE_URL`, and with `--prod-catalog <file>` compares development with a production catalog snapshot (what Publish would change). Dropped tables/columns/enum values, type changes and new NOT NULL constraints give NO-GO unless their printed keys are listed in `ARCHISIGN_SCHEMA_ACK` (comma-separated). It never applies changes or writes migration files. `--print-catalog-sql` prints the read-only catalog query.
+
+**Readiness check:** `GET /ready` runs `SELECT 1` and returns 200 / 503. It is not public: it needs header `X-Readiness-Token` (an HMAC derived from `SESSION_SECRET`) and returns 404 otherwise. `/health` stays instant and DB-free.
 
 When the user types `run pre-publish checks` in the Agent chat:
-1. Run the gate script.
+1. Run the read-only catalog query (`--print-catalog-sql`) against production, save the JSON result to `generated-artifacts/prod-catalog.json`, then run the gate with `SCHEMA_PROD_CATALOG=generated-artifacts/prod-catalog.json`. If production cannot be queried, run the gate without it and say the production comparison was skipped.
 2. Run the dependency audit, the code-security (SAST) scan and the personal-data (HoundDog) scan.
 3. Report one combined GO / NO-GO: GO only if the gate passes and no scan reports a critical or high finding.
+
+After the user publishes: run `npx tsx scripts/check-readiness.ts <published URL>` (expects READY), then check the deployment logs for errors since the publish.
 
 If the user also asks, run `run pre-deployment audits` (below) afterwards. Never publish as part of this command.
 

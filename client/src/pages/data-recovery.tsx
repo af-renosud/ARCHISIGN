@@ -35,8 +35,8 @@ export default function DataRecovery() {
   const restoreMutation = useMutation({
     mutationFn: (id: number) => apiRequest("POST", `/api/envelopes/${id}/restore`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes/deleted"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes/deleted"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
       toast({ title: "Enveloppe restaur\u00e9e" });
     },
   });
@@ -44,7 +44,7 @@ export default function DataRecovery() {
   const createBackupMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/backups"),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/backups"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/backups"] });
       toast({ title: "Sauvegarde cr\u00e9\u00e9e" });
     },
   });
@@ -52,7 +52,7 @@ export default function DataRecovery() {
   const deleteBackupMutation = useMutation({
     mutationFn: (id: number) => apiRequest("DELETE", `/api/backups/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/backups"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/backups"] });
       toast({ title: "Sauvegarde supprim\u00e9e" });
     },
   });

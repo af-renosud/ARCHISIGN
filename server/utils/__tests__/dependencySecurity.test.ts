@@ -25,8 +25,12 @@ test("proxy trust rejects incorrectly shortened IPv4-mapped IPv6 subnets", () =>
 });
 
 test("obsolete globbing dependencies are absent from the application graph", () => {
+  // Shipped (non-dev) packages must not include globbing libraries. Dev-only
+  // tooling (the linter needs minimatch) is allowed, but still has to meet the
+  // patched-version floors in the next test.
   const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
-  for (const name of Object.keys(lock.packages)) {
+  for (const [name, pkg] of Object.entries(lock.packages) as [string, { dev?: boolean }][]) {
+    if (pkg.dev) continue;
     assert.ok(
       !["glob", "minimatch", "brace-expansion"].includes(name.split("node_modules/").at(-1)!),
       `Unexpected globbing dependency: ${name}`,

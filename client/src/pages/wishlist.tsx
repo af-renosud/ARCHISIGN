@@ -45,7 +45,7 @@ export default function WishlistPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/wishlist"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/wishlist"] });
       form.reset({ title: "", description: "", kind: "function" });
       setIsCreating(false);
       toast({ title: "Request added", description: "Your wishlist item was saved." });
@@ -72,7 +72,7 @@ export default function WishlistPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/wishlist"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/wishlist"] });
       toast({ title: "Request removed" });
     },
     onError: (err: Error) => {

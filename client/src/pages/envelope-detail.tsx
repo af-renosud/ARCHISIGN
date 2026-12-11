@@ -165,8 +165,8 @@ export default function EnvelopeDetail() {
     mutationFn: (message: string) =>
       apiRequest("POST", `/api/envelopes/${id}/send`, { message }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
       setSendDialogOpen(false);
       setSendMessage("");
       toast({ title: "Envelope sent", description: "Signing invitations have been emailed to all signers." });
@@ -178,8 +178,8 @@ export default function EnvelopeDetail() {
 
   const refreshAfterSignerChange = () => {
     // Prefix match also refreshes the annotations and lineage queries.
-    queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
-    queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+    void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+    void queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
   };
 
   const addSignerMutation = useMutation({
@@ -221,7 +221,7 @@ export default function EnvelopeDetail() {
     mutationFn: () =>
       apiRequest("POST", `/api/envelopes/${id}/placement-review/request`, {}),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
       toast({
         title: "Placement returned to review",
         description: "The envelope cannot be sent until its field placement is approved again.",
@@ -235,7 +235,7 @@ export default function EnvelopeDetail() {
   const replyMutation = useMutation({
     mutationFn: (message: string) => apiRequest("POST", `/api/envelopes/${id}/reply`, { message }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
       setReplyMessage("");
       toast({ title: "Reply sent", description: "Your response has been sent via email." });
     },
@@ -255,7 +255,7 @@ export default function EnvelopeDetail() {
       }>;
     },
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id] });
       setResendDialogOpen(false);
       setResendMessage("");
       setResendRecipientIds([]);
@@ -288,8 +288,8 @@ export default function EnvelopeDetail() {
       return (await res.json()) as { id: number };
     },
     onSuccess: (child) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "lineage"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes", id, "lineage"] });
       setContinueDialogOpen(false);
       setContinueSigners([{ email: "", fullName: "" }]);
       toast({
@@ -314,7 +314,7 @@ export default function EnvelopeDetail() {
   const deleteMutation = useMutation({
     mutationFn: (reason: string) => apiRequest("POST", `/api/envelopes/${id}/soft-delete`, { reason }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/envelopes"] });
       setDeleteDialogOpen(false);
       setDeleteReason("");
       toast({ title: "Envelope deleted", description: "The envelope has been moved to the deleted items." });
@@ -361,13 +361,17 @@ export default function EnvelopeDetail() {
 
   const copySigningLink = (token: string) => {
     const url = `${window.location.origin}/sign/${token}`;
-    navigator.clipboard.writeText(url);
-    toast({ title: "Link copied", description: "Signing link copied to clipboard." });
+    navigator.clipboard.writeText(url).then(
+      () => toast({ title: "Link copied", description: "Signing link copied to clipboard." }),
+      () => toast({ title: "Copy failed", description: "Could not access the clipboard. Copy the link manually.", variant: "destructive" }),
+    );
   };
 
   const copyValue = (value: string, label: string) => {
-    navigator.clipboard.writeText(value);
-    toast({ title: `${label} copied`, description: "Value copied to clipboard." });
+    navigator.clipboard.writeText(value).then(
+      () => toast({ title: `${label} copied`, description: "Value copied to clipboard." }),
+      () => toast({ title: "Copy failed", description: "Could not access the clipboard. Copy the value manually.", variant: "destructive" }),
+    );
   };
 
   const toggleReveal = (signerId: number) => {

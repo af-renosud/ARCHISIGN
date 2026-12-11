@@ -264,4 +264,8 @@ app.use((req, res, next) => {
 
   process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
   process.on("SIGINT", () => gracefulShutdown("SIGINT"));
-})();
+})().catch((err) => {
+  // Same outcome as an unhandled rejection (exit), but explicit and logged.
+  console.error("Fatal start-up error:", err);
+  process.exit(1);
+});

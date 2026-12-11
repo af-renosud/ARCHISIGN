@@ -120,7 +120,7 @@ export function ContactCombobox({ value, onChange, placeholder, testIdPrefix = "
       return res.json() as Promise<Contact>;
     },
     onSuccess: (contact) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
       onChange({ contactId: contact.id, fullName: contact.displayName, email: emailOf(contact) });
       setOpen(false);
       setQuery("");

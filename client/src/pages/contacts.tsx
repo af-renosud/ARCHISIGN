@@ -58,7 +58,7 @@ export default function ContactsPage() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
       toast({ title: "Contact archived" });
     },
     onError: (err: Error) => toast({ title: "Failed to archive", description: err.message, variant: "destructive" }),
@@ -241,7 +241,7 @@ function ContactDialog({ open, onClose, contact }: { open: boolean; onClose: () 
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
       toast({ title: contact ? "Contact updated" : "Contact created" });
       onClose();
       form.reset();

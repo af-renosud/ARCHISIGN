@@ -74,7 +74,7 @@ export async function sendEmail(
   const gmail = await getUncachableGmailClient();
 
   const boundary = 'boundary_' + Date.now();
-  let rawParts: string[] = [];
+  const rawParts: string[] = [];
 
   if (attachments && attachments.length > 0) {
     rawParts.push(

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Pre-publish gate: lockfile URL check -> typecheck -> production build -> server Node tests ->
-# full Playwright suite against a dedicated, self-managed test server.
+# Pre-publish gate: lockfile URL check -> typecheck -> lint -> database-change preview ->
+# production build -> server Node tests -> full Playwright suite against a dedicated,
+# self-managed test server.
 # Stops at the first failure and prints a GO / NO-GO summary with timings.
 #
 # The browser test server runs in development mode with the E2E auth bypass,
@@ -8,7 +9,9 @@
 # production data. The same script runs in GitHub Actions (.github/workflows/ci.yml).
 #
 # Usage: ./scripts/pre-publish-check.sh
-# Env overrides: E2E_PORT (default 5055), E2E_CHROMIUM_PATH, E2E_SERVER_TIMEOUT (seconds, default 120)
+# Env overrides: E2E_PORT (default 5055), E2E_CHROMIUM_PATH, E2E_SERVER_TIMEOUT (seconds, default 120),
+#   SCHEMA_PROD_CATALOG (production catalog snapshot JSON for the database-change preview),
+#   ARCHISIGN_SCHEMA_ACK (comma-separated keys of destructive database changes that are intended)
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -140,6 +143,12 @@ browser_tests() {
 echo "ArchiSign pre-publish gate — $(date -u +"%Y-%m-%d %H:%M:%SZ")"
 run_step "Lockfile URLs" node scripts/normalize-lockfile.mjs --check
 run_step "Typecheck" npm run check
+run_step "Lint" npx eslint . --max-warnings=0
+if [ -n "${SCHEMA_PROD_CATALOG:-}" ]; then
+  run_step "Database-change preview" npx tsx scripts/schema-preview.ts --prod-catalog "$SCHEMA_PROD_CATALOG"
+else
+  run_step "Database-change preview" npx tsx scripts/schema-preview.ts
+fi
 run_step "Production build" npm run build
 run_step "Server tests" ./scripts/run-node-tests.sh
 run_step "Browser tests" browser_tests

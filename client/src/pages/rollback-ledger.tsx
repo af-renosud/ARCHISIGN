@@ -42,7 +42,7 @@ export default function RollbackLedger() {
     mutationFn: (data: { versionLabel: string; note: string | null; status: string }) =>
       apiRequest("POST", "/api/rollback-versions", data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/rollback-versions"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/rollback-versions"] });
       toast({ title: "Version cr\u00e9\u00e9e" });
       resetForm();
     },
@@ -52,7 +52,7 @@ export default function RollbackLedger() {
     mutationFn: ({ id, data }: { id: number; data: Partial<RollbackVersion> }) =>
       apiRequest("PATCH", `/api/rollback-versions/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/rollback-versions"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/rollback-versions"] });
       toast({ title: "Version mise \u00e0 jour" });
       resetForm();
     },
@@ -61,7 +61,7 @@ export default function RollbackLedger() {
   const deleteMutation = useMutation({
     mutationFn: (id: number) => apiRequest("DELETE", `/api/rollback-versions/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/rollback-versions"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/rollback-versions"] });
       toast({ title: "Version supprim\u00e9e" });
     },
   });

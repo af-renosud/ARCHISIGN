@@ -676,7 +676,6 @@ export async function stampSignedPdf(
   const finalFont = await finalDoc.embedFont(StandardFonts.Helvetica);
   const finalFontBold = await finalDoc.embedFont(StandardFonts.HelveticaBold);
 
-  let certificatePagesAdded = 0;
   if (certificateContext) {
     // Two-pass render so the "Pages: X of Y" field on the certificate
     // can show the real total. First pass discards into a throwaway doc
@@ -694,7 +693,7 @@ export async function stampSignedPdf(
       0,
     );
 
-    certificatePagesAdded = await renderCertificatePages(
+    const certificatePagesAdded = await renderCertificatePages(
       finalDoc,
       { ...certificateContext, envelopeId },
       finalFont,

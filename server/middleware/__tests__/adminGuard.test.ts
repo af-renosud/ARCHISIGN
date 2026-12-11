@@ -118,7 +118,7 @@ class CookieJar {
     if (!setCookieHeader) return;
     // Split on commas only when followed by a cookie-name=value pair, to avoid
     // splitting Expires=... commas. Node fetch returns concatenated values.
-    const parts = setCookieHeader.split(/,(?=\s*[A-Za-z0-9_\-]+=)/);
+    const parts = setCookieHeader.split(/,(?=\s*[A-Za-z0-9_-]+=)/);
     for (const part of parts) {
       const [pair] = part.split(";");
       const eq = pair.indexOf("=");
@@ -144,7 +144,7 @@ async function call(baseUrl: string, path: string, jar: CookieJar) {
   if (cookie) headers["Cookie"] = cookie;
   const res = await fetch(baseUrl + path, { headers, redirect: "manual" });
   jar.ingest(res.headers.get("set-cookie"));
-  let body: any = null;
+  let body: any;
   try {
     body = await res.json();
   } catch {
