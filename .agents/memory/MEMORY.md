@@ -17,3 +17,4 @@
 - [Lint and schema gate](lint-and-schema-gate.md) — keep minimatch's nested brace-expansion 5.x override; production schema comparison goes via read-only agent SQL snapshot.
 - [Backup drill and alerts](backup-restore-drill.md) — identity ids need OVERRIDING SYSTEM VALUE; dev DB has test envelopes without files; never send real mail from tests.
 - [Word-for-word code split method](code-split-method.md) — prove moves verbatim (checker-derived props, cmp, export-key diff); facades use explicit re-export lists.
+- [Webhook v2 tenant allowlist](webhook-v2-tenants.md) — ARCHISIGN_WEBHOOK_V2_TENANTS must list every partner; a missing one gets v1 only and 401s at ArchiDoc.
