@@ -139,7 +139,7 @@ Limits live in `scripts/size-guard.baseline.json`. After cleaning up, run `--upd
 - `docs/design/document-view-review.md` records the design exploration; its checks and limitations describe that review, not current application health.
 
 ## Non-obvious layout pointers
-- `server/routes.ts` — admin + signer-token routes; currently exceeds the architecture's 1,000-line target. Put new route families in `server/routes/*.ts` with injectable `build*Handler` factories, e.g. `resend.ts`, `continuation.ts`
+- `server/routes.ts` — mounts the admin and signer-token route modules; within the architecture's 1,000-line target since the 2026-12-12 clean-up. Put new route families in `server/routes/*.ts` with injectable `build*Handler` factories, e.g. `resend.ts`, `continuation.ts`
 - `server/routes/v1*.ts` — wire-contract endpoints (apiKeyAuth + rateLimit on router)
 - `server/services/PdfService.ts` — pdf-lib stamping; **authoritative coordinate system**
 - `server/utils/ssrfGuard.ts` — `safeFetch`/`assertSafeUrl` for ALL outbound URL fetches (pinned DNS, redirects disabled)

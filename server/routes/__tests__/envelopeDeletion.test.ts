@@ -83,3 +83,34 @@ test("unknown and invalid ids", async () => {
   assert.equal(restore.status, 404);
   assert.equal((await fetch(`${ctx.baseUrl}/api/envelopes/abc/restore`, { method: "POST" })).status, 400);
 });
+
+test("the 'Envelope deleted' audit event records the signed-in admin's email", async () => {
+  // Same session shape as Google sign-in and the e2e bypass: email in req.user.claims.
+  const signedIn = await startAreaApp((app) => {
+    app.use((req, _res, next) => {
+      (req as { user?: unknown }).user = { claims: { sub: "deletion-test-admin", email: "deletion-admin@archisign.test" } };
+      next();
+    });
+    registerEnvelopeDeletionRoutes(app);
+  });
+  try {
+    const env = await makeEnvelope();
+    const del = await fetch(`${signedIn.baseUrl}/api/envelopes/${env.id}/soft-delete`, {
+      method: "POST", headers: json, body: JSON.stringify({ reason: "wrong client" }),
+    });
+    assert.equal(del.status, 200);
+    const audit = (await storage.getAuditEvents(env.id)).find((e) => e.eventType === "Envelope deleted");
+    assert.ok(audit);
+    assert.equal(audit.actorEmail, "deletion-admin@archisign.test");
+  } finally {
+    await signedIn.close();
+  }
+});
+
+test("without a signed-in user the actor stays empty rather than invented", async () => {
+  const env = await makeEnvelope();
+  await fetch(`${ctx.baseUrl}/api/envelopes/${env.id}/soft-delete`, { method: "POST", headers: json, body: JSON.stringify({ reason: "x" }) });
+  const audit = (await storage.getAuditEvents(env.id)).find((e) => e.eventType === "Envelope deleted");
+  assert.ok(audit);
+  assert.equal(audit.actorEmail, null);
+});

@@ -20,7 +20,8 @@ export function registerEnvelopeDeletionRoutes(app: Express): void {
     if (!envelope) return res.status(404).json({ message: "Envelope not found" });
     await storage.createAuditEvent({
       envelopeId: id, eventType: "Envelope deleted",
-      actorEmail: (req.user as any)?.email || null,
+      // The signed-in admin's email lives in the session's OIDC claims.
+      actorEmail: (req.user as { claims?: { email?: string } } | undefined)?.claims?.email || null,
       ipAddress: req.ip || null,
       metadata: JSON.stringify({ reason: reason.trim() }),
     });
