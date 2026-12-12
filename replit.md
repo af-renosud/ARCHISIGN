@@ -104,13 +104,20 @@ The three audit prompts live in `client/src/pages/pre-deployment.tsx` (Settings 
 
 Audits are read-only against production; ask before any destructive or schema-changing action.
 
+### Code size rules (permanent)
+- Target: no file over 600 lines. Hard limit: 1,000 lines, enforced by the size guard.
+- Before a change would take a file past 600 lines, split it first (word-for-word move, with a test), as a separate change.
+- New route families go in `server/routes/*.ts`; new UI sections go in their own component files.
+- Every agent change must end with the size guard passing; every publish must have a GO from `run pre-publish checks`.
+- Limits only go down. Raising one needs the user's written OK and a recorded reason.
+
 ### Code size and clean-up (approved 2026-12-12)
 Shared discipline with ArchiDoc, Architrak and Ouvro. Baseline on 2026-12-12: 128 application files (`client/src`, `server`, `shared`, no tests), 24,303 lines; 3 files over 1,500 lines; 109 `any`; 15 empty `catch {}`; 13 empty `.catch(() => {})`; 0 type-check errors; all server and browser tests passing. `server/routes.ts` had 1,608 lines and 49 directly registered routes.
 
 **Size guard:** `npx tsx scripts/size-guard.ts` (first step after the lockfile check in the pre-publish gate) fails when:
 - `server/index.ts` or `server/routes.ts` gains lines, routes or `app.use` calls
-- a file passes 1,500 lines
-- a file already over 1,500 lines grows
+- a file passes 1,000 lines (1,500 until 2026-12-12)
+- a file already over 1,000 lines grows (only `envelope-field-editor.tsx`, capped at 1,010)
 - the total of `any`, empty `catch {}` or empty `.catch(() => {})` rises
 
 Limits live in `scripts/size-guard.baseline.json`. After cleaning up, run `--update` to lower them; it never raises them. Raising a limit means editing `limits` and adding a `history` entry with `from`, `to` and a written reason. The guard rejects any change that is not recorded in `history`. Never raise a limit to make a change fit without asking the user.

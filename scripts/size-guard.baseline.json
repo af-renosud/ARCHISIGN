@@ -151,10 +151,24 @@
       "from": 109,
       "to": 108,
       "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "maxFileLines",
+      "from": 1500,
+      "to": 1000,
+      "reason": "permanent code size rules approved by the user: hard limit 1,000 lines per file"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "oversized.client/src/pages/envelope-field-editor.tsx",
+      "from": null,
+      "to": 1010,
+      "reason": "only file over the new 1,000-line limit when it was introduced; capped at its current size, may only shrink"
     }
   ],
   "limits": {
-    "maxFileLines": 1500,
+    "maxFileLines": 1000,
     "mainFiles": {
       "server/index.ts": {
         "lines": 263,
@@ -167,7 +181,9 @@
         "mounts": 6
       }
     },
-    "oversized": {},
+    "oversized": {
+      "client/src/pages/envelope-field-editor.tsx": 1010
+    },
     "totals": {
       "any": 108,
       "emptyCatch": 15,
