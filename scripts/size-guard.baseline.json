@@ -116,6 +116,20 @@
       "from": 13,
       "to": 7,
       "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.lines",
+      "from": 568,
+      "to": 146,
+      "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.routes",
+      "from": 7,
+      "to": 2,
+      "reason": "lowered automatically after clean-up"
     }
   ],
   "limits": {
@@ -127,8 +141,8 @@
         "mounts": 7
       },
       "server/routes.ts": {
-        "lines": 568,
-        "routes": 7,
+        "lines": 146,
+        "routes": 2,
         "mounts": 6
       }
     },
