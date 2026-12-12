@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pre-publish gate: lockfile URL check -> typecheck -> lint -> database-change preview ->
+# Pre-publish gate: lockfile URL check -> size guard -> typecheck -> lint -> database-change preview ->
 # production build -> server Node tests -> full Playwright suite against a dedicated,
 # self-managed test server.
 # Stops at the first failure and prints a GO / NO-GO summary with timings.
@@ -142,6 +142,7 @@ browser_tests() {
 
 echo "ArchiSign pre-publish gate — $(date -u +"%Y-%m-%d %H:%M:%SZ")"
 run_step "Lockfile URLs" node scripts/normalize-lockfile.mjs --check
+run_step "Size guard" npx tsx scripts/size-guard.ts
 run_step "Typecheck" npm run check
 run_step "Lint" npx eslint . --max-warnings=0
 if [ -n "${SCHEMA_PROD_CATALOG:-}" ]; then

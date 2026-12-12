@@ -1,0 +1,54 @@
+{
+  "description": "Size guard limits (scripts/size-guard.ts). Limits only go down via --update. Any other change needs a history entry; raises need a written reason. Baseline taken 2026-12-12.",
+  "initial": {
+    "maxFileLines": 1500,
+    "mainFiles": {
+      "server/index.ts": {
+        "lines": 263,
+        "routes": 1,
+        "mounts": 7
+      },
+      "server/routes.ts": {
+        "lines": 1608,
+        "routes": 49,
+        "mounts": 6
+      }
+    },
+    "oversized": {
+      "client/src/pages/envelope-field-editor.tsx": 1892,
+      "server/routes.ts": 1608,
+      "client/src/pages/envelope-detail.tsx": 1587
+    },
+    "totals": {
+      "any": 109,
+      "emptyCatch": 15,
+      "emptyCatchCallback": 13
+    }
+  },
+  "history": [],
+  "limits": {
+    "maxFileLines": 1500,
+    "mainFiles": {
+      "server/index.ts": {
+        "lines": 263,
+        "routes": 1,
+        "mounts": 7
+      },
+      "server/routes.ts": {
+        "lines": 1608,
+        "routes": 49,
+        "mounts": 6
+      }
+    },
+    "oversized": {
+      "client/src/pages/envelope-field-editor.tsx": 1892,
+      "server/routes.ts": 1608,
+      "client/src/pages/envelope-detail.tsx": 1587
+    },
+    "totals": {
+      "any": 109,
+      "emptyCatch": 15,
+      "emptyCatchCallback": 13
+    }
+  }
+}

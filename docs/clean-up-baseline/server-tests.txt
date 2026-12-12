@@ -1,0 +1,346 @@
+ok 1 - push statements: destructive ones are flagged with stable keys
+ok 2 - catalog comparison: production-only objects are destructive, additions safe
+ok 3 - catalog comparison: identical catalogs produce no findings; tightening nullability is destructive
+ok 4 - sandbox never engages in production, even when the flag is set
+ok 5 - sandbox rejects path traversal in file names
+ok 6 - sandbox round-trips files and records emails without bodies
+ok 7 - admin guard: non-renosud user is denied with code domain_not_allowed AND a follow-up request on the same session is unauthenticated
+ok 8 - admin guard: @renosud.com user passes the guard
+ok 9 - admin guard: ADMIN_EMAILS narrows further — renosud user not on allowlist is denied with email_not_in_allowlist
+ok 10 - admin guard: ADMIN_EMAILS — renosud user on the allowlist passes
+ok 11 - admin guard: unauthenticated request gets 401, no audit event
+ok 12 - admin guard: /uploads is blocked for unauthenticated requests (401)
+ok 13 - admin guard: /uploads is blocked for non-domain-allowed authenticated users (403)
+ok 14 - admin guard: /uploads is accessible for valid admin users
+ok 15 - admin guard: /Uploads mixed-case path is blocked for unauthenticated requests (case-normalisation)
+ok 16 - admin guard: /Uploads mixed-case path is blocked for non-domain-allowed authenticated users
+ok 17 - PDF uploads retain flat text and JSON fields
+ok 18 - oversized field array indexes are rejected before sparse-array allocation
+ok 19 - non-PDF files remain rejected
+ok 20 - asynchronous file filters cannot miss the file size limit
+ok 21 - admin create: missing PDF file -> 400 with pdf field error
+ok 22 - admin send: draft with no originalPdfUrl -> 409 pdf_missing
+ok 23 - admin send: contextual message over 5,000 characters -> 400 before delivery
+ok 24 - admin reply: envelope with no originalPdfUrl -> 409 pdf_missing
+ok 25 - admin reply cannot bypass placement review for an Archie Doc draft
+ok 26 - POST /continue: 201 with the created child, passes actor context, bumps contacts
+ok 27 - POST /continue: 400 on invalid body, service never called
+ok 28 - POST /continue: maps ContinuationError codes to their HTTP statuses
+ok 29 - POST /continue: unexpected errors propagate to the app error handler (500)
+ok 30 - GET /lineage: returns parent summary and continuations
+ok 31 - GET /lineage: chain returns full ancestry and descendants 3 levels deep
+ok 32 - GET /lineage: very deep chains (60+ rounds) are returned in full, from root and from leaf
+ok 33 - GET /lineage: cyclic parent links terminate and return each envelope once
+ok 34 - GET /lineage: chain has a single entry for an unlinked envelope
+ok 35 - GET /lineage: soft-deleted parent is hidden; missing envelope is 404
+ok 36 - adds a signer to a draft with a fresh access token and an audit entry
+ok 37 - rejects invalid signer data
+ok 38 - rejects a duplicate email (case-insensitive)
+ok 39 - removes a signer and their placed fields, with an audit entry
+ok 40 - refuses to remove the last remaining signer
+ok 41 - removing a signer from another envelope returns 404
+ok 42 - rejects adding or removing signers once the envelope is not a draft
+ok 43 - ArchiDoc: adding a signer invalidates approval and blocks send until their signature is placed
+ok 44 - ArchiDoc: removing a signer invalidates the previous approval
+ok 45 - every API-key endpoint rejects a missing or unknown key with the 401 shape
+ok 46 - create (pdfFetchUrl) returns the §3.5.1 201 shape without placementReview for architrak
+ok 47 - create (pdfBase64, archidoc, unresolved anchor) includes placementReview and warnings
+ok 48 - create validation and PDF failures use the documented error shapes
+ok 49 - send returns the §3.5.2 shape, emits one signed envelope.sent webhook, and is idempotent
+ok 50 - send for a v2-disabled tenant signs the webhook with the v1 scheme
+ok 51 - send error shapes: 400, 404 (unknown and cross-tenant), 409 terminal, 409 placement review
+ok 52 - signed-pdf-url returns a working 15-minute fetch URL for a signed envelope
+ok 53 - signed-pdf-url error shapes: 400, 404, 409 not signed, 410 retention breach
+ok 54 - contacts PUT returns §8.4.1 applied and stale shapes (stale includes the current contact)
+ok 55 - contacts DELETE and bulk return the §8.4.2 / §8.4.3 shapes
+ok 56 - contacts error shapes: 403 other tenant, 400 invalid, 413 over 500 rows
+ok 57 - burst limit: the 31st request in a family gets the §3.6.1 429; other families are independent
+ok 58 - contacts burst 429 carries family: "contacts" (§8.2)
+ok 59 - daily limit: request 5,001 in a day gets the §3.6.1 429 with limit "daily"
+ok 60 - missing or wrong token returns 404 and never pings the database
+ok 61 - no configured secret disables the endpoint
+ok 62 - valid token and responsive database returns ready
+ok 63 - database failure returns 503 with a fixed reason, not the driver error
+ok 64 - document state returns completed evidence and explicit combined requirement
+ok 65 - sign rejects blank prior initials, omitted combined consent and unverified identities
+ok 66 - combined initial and signature writes and evidence share the signing transaction
+ok 67 - failed concurrent sign claim cannot apply initials or signature
+ok 68 - initials reject out-of-range, fractional and out-of-sequence pages
+ok 69 - existing final initials remain intact and terminal documents cannot change
+ok 70 - resend with a message records messageIncluded: true
+ok 71 - resend without a message records messageIncluded: false
+ok 72 - resend with whitespace-only message records messageIncluded: false
+ok 73 - resend with null message records messageIncluded: false
+ok 74 - reminder behavior is unchanged regardless of message presence
+ok 75 - selected signer IDs resend only to the chosen pending signer
+ok 76 - omitting signer IDs still resends to every pending signer
+ok 77 - an empty signer selection is rejected without sending
+ok 78 - unknown, duplicate, and already-signed signer selections are rejected
+ok 79 - explicit selections can include more than 100 pending signers
+ok 80 - a signer who completes signing before the delivery claim is skipped
+ok 81 - a slow reminder provider holds no transaction and signing gets an immediate retry result
+ok 82 - partial delivery failure returns counts and audits each recipient outcome
+ok 83 - resend never mutates envelopes.message (with a message)
+ok 84 - resend never mutates envelopes.message (without a message)
+ok 85 - transient message is not persisted into any audit metadata field
+ok 86 - all-emails-failed path still records messageIncluded and 502s
+ok 87 - legacy PDF-less envelope is rejected with 409 pdf_missing, no emails or audit
+ok 88 - non-resendable status is rejected with 400
+ok 89 - all signers already signed is rejected with 400
+ok 90 - v1 contacts: rejects unknown api key
+ok 91 - v1 contacts: archidoc tenant required (architrak forbidden)
+ok 92 - v1 contacts: PUT upsert applies and audits contact.synced
+ok 93 - v1 contacts: stale write returns applied:false reason:stale
+ok 94 - v1 contacts: DELETE unknown id is idempotent (alreadyArchived:true)
+ok 95 - v1 contacts: bulk 200 with mixed accepted/rejected (per-row partial success)
+ok 96 - v1 contacts: bulk returns per-row partial success when one row is malformed
+ok 97 - v1 contacts: rate-limit family contacts returns 429 after burst
+ok 98 - v1.3.1: PUT accepts email:null (system-actor with no email)
+ok 99 - v1.3.1: PUT rejects body.id ≠ URL :id with 400 id_mismatch
+ok 100 - v1.3.1: bulk accepts `rows` (ArchiDoc shape) and per-row email:null
+ok 101 - v1.3.1: bulk dedup on (batchId, id) returns prior outcome on re-run
+ok 102 - v1.3.1: bulk via X-Batch-Id header (no body batchId) also dedups
+ok 103 - v1.3.1: header/body batchId mismatch returns 400 batch_id_mismatch
+ok 104 - v1 contacts: bulk over 500 rows returns 413 payload_too_large
+ok 105 - ArchiDoc: appended unrotated approval page resolves after varied drawing pages without name inference or dispatch
+ok 106 - v1 create: non-empty body persists trimmed message on the envelope
+ok 107 - v1 create: whitespace-only body persists message as null
+ok 108 - v1 create: omitted body persists message as null
+ok 109 - v1.4 echo: subject + body supplied -> both applied true
+ok 110 - v1.4 echo: omitted subject and body -> both applied false
+ok 111 - v1.4 echo: whitespace-only subject -> subjectApplied false, default subject stored
+ok 112 - v1.4 echo: subject with surrounding spaces -> applied true, caller string stored verbatim
+ok 113 - v1.4 echo: whitespace-only body -> bodyApplied false
+ok 114 - v1.4 cap: body of exactly 2000 code points is accepted
+ok 115 - v1.4 cap: body of 2001 code points -> 400 body_too_long
+ok 116 - v1.4 cap: astral emoji counts as one code point, not two UTF-16 units
+ok 117 - v1.4 cap: 2001 astral code points -> rejected
+ok 118 - v1.6 initials: pdfUrl source -> per-signer initials_source_unsupported warning, no boxes
+ok 119 - v1.6 initials: flag absent -> no warnings, no annotations
+ok 120 - v1.6 initials: pdfBase64 source -> one initial box per signer per page
+ok 121 - ArchiDoc create: one unique anchor per signer is high-confidence and ready to send
+ok 122 - ArchiDoc create: missing signer anchor requires review and API send is blocked
+ok 123 - ArchiDoc create: strict printed-name and Signature-caption evidence can place fields without anchors
+ok 124 - ArchiDoc create: a reused signer anchor is ambiguous and requires review
+ok 125 - ArchiDoc layout inference rejects a signer name that only appears inside a longer line
+ok 126 - ArchiDoc layout inference rejects even a narrow overlap between signer fields
+ok 127 - ArchiDoc layout inference rejects a box that must be clamped to the page
+ok 128 - ArchiDoc layout inference rejects duplicate unanchored signer identities
+ok 129 - ArchiTrak create remains outside the Archie Doc placement-review policy
+ok 130 - v1 create: undefined req.ip does not fail creation; audit ipAddress is null
+ok 131 - recipients default to the office address and honour ARCHISIGN_ALERT_EMAILS
+ok 132 - the first alert of a kind is emailed to every recipient
+ok 133 - a burst is rate-limited per kind and summarised in the next alert
+ok 134 - the window length is configurable
+ok 135 - outside production alerts are logged, not emailed
+ok 136 - a failing mail provider is reported but never throws
+ok 137 - an empty recipient list disables sending
+ok 138 - integrity check: crashes, breaches and probe errors raise alerts; a clean run does not
+ok 139 - a failed signer email raises a signer_email alert without the address and still fails the send
+ok 140 - createLocal: rejects duplicate active local email
+ok 141 - createLocal: restores a previously archived local row
+ok 142 - upsertArchidoc: stale write returns applied:false without mutation
+ok 143 - upsertArchidoc: newer write applies and updates fields
+ok 144 - archiveArchidoc: unknown id is idempotent
+ok 145 - archiveArchidoc: archives a known row, reports re-archive as alreadyArchived
+ok 146 - updateLocal: refuses to mutate an archidoc-sourced row
+ok 147 - rejects missing parent with 404
+ok 148 - rejects soft-deleted parent with 404
+ok 149 - rejects non-signed parent with 409
+ok 150 - rejects API-origin (partner) parent with 409
+ok 151 - rejects parent without signedPdfUrl, and when download fails
+ok 152 - creates a linked draft child with signers and audit events, inside a transaction
+ok 153 - strips parent certificate pages from the child's working document
+ok 154 - increments continuationSequence for continuation-of-continuation
+ok 155 - supports subject override and multiple signers
+ok 156 - legacy parent without documentHash: pins SHA-256 of the copied signed artifact
+ok 157 - deletes the uploaded child PDF when the transaction fails
+ok 158 - stripCertificatePages removes marker-tagged pages and clears the marker
+ok 159 - stripCertificatePages leaves unmarked PDFs untouched
+ok 160 - send message schema trims input and enforces the 5,000 character limit
+ok 161 - atomically claims with an explicitly supplied message before returning the delivery envelope
+ok 162 - blank explicitly clears a prior message; omitted claims without changing it
+ok 163 - concurrent claims allow only one caller to reach delivery
+ok 164 - concurrent full sends dispatch one invitation with one authoritative message
+ok 165 - all-email-failed releases the claim back to draft and preserves message for retry
+ok 166 - dashboard send blocks an Archie Doc envelope that still requires placement review
+ok 167 - dashboard send allows a current human-approved Archie Doc placement
+ok 168 - dashboard send rejects a stale approval whose placement revision changed
+ok 169 - send delivers to the signer list committed before the claim, not the pre-claim snapshot
+ok 170 - footer initials: one box per signer per page
+ok 171 - footer initials: zero signers or zero pages -> empty
+ok 172 - footer initials: boxes laid side-by-side from bottom-left with margin and gap
+ok 173 - footer initials: last page row is lifted above the fixed signature zone
+ok 174 - footer initials: row wraps upward when signers exceed page width
+ok 175 - footer initials: normalized coordinates stay within [0,1]
+ok 176 - integration: matching hd + email succeeds, establishes a session, and upserts the user
+ok 177 - integration: missing hd (personal Gmail) is rejected, redirected to /login?error=auth_failed, no session leaked
+ok 178 - integration: mismatched hd (other Workspace domain) is rejected, redirected to /login?error=auth_failed, no session leaked
+ok 179 - isDomainAuthorised: accepts a Workspace identity with matching hd + email
+ok 180 - isDomainAuthorised: rejects when hd claim is missing (personal Gmail)
+ok 181 - isDomainAuthorised: rejects when hd belongs to a different Workspace
+ok 182 - isDomainAuthorised: rejects when email is unverified (covers Google edge cases)
+ok 183 - isDomainAuthorised: rejects when hd is set correctly but email is on a different domain
+ok 184 - isDomainAuthorised: hd comparison is case-insensitive
+ok 185 - auto-initials: missing PDF -> 400 pdf_missing
+ok 186 - auto-initials: external pdfUrl -> 422 pdf_not_local with clear message
+ok 187 - renders sender message under heading when present
+ok 188 - omits heading and block when message is absent
+ok 189 - omits heading when message is whitespace-only
+ok 190 - escapes HTML in the sender message
+ok 191 - preserves line breaks via pre-line and renders before subject box
+ok 192 - mockup discovery finds nested TSX components but excludes helpers, hidden files and cycles
+ok 193 - resolveAnchorPlacements: finds a single anchor at its drawn position
+ok 194 - resolveAnchorPlacements: multi-occurrence returns every match in page order
+ok 195 - resolveAnchorPlacements: missing anchor yields empty bucket, others still resolve
+ok 196 - resolveAnchorPlacements: per-anchor cap is enforced
+ok 197 - resolveAnchorPlacements: no anchors requested returns empty map
+ok 198 - resolveExactTextPlacements accepts a whole trimmed line but rejects substrings
+ok 199 - certificate wraps long values within columns and margins across pages without losing text
+ok 200 - signature names are capped at 18 pt and reduced to fit their available width
+ok 201 - stampSignedPdf embeds a long Satisfy signature name without dropping text
+ok 202 - stampSignedPdf renders creator-defined fixed text without brackets
+ok 203 - stampSignedPdf appends a certificate page that contains envelope ID, signer email, and completion timestamp
+ok 204 - stampSignedPdf is idempotent across re-stamps (no compounding cert pages)
+ok 205 - stampSignedPdf without a certificate context preserves original page count
+ok 206 - renders custom message under heading when present
+ok 207 - omits heading and block when message is absent
+ok 208 - omits heading when message is undefined
+ok 209 - omits heading when message is whitespace-only
+ok 210 - escapes HTML in the custom message
+ok 211 - preserves line breaks via pre-line and renders before subject box
+ok 212 - individual signature sends directly to the designated office without Gmail profile access
+ok 213 - last signer gets a signature alert and a distinct final office confirmation with attachment
+ok 214 - no attachment claim when signed PDF is unavailable
+ok 215 - mail failure is recorded without rejecting committed signing: {"sendFails":true}
+ok 216 - audit storage failure does not reject a successful signature notification
+ok 217 - empty, whitespace, unplaced, invalid and duplicate templates are not completed reviews
+ok 218 - one-page document needs consent but not a synthetic initial
+ok 219 - every preceding page must have actual evidence, regardless of template count
+ok 220 - final-page explicit initials require combined consent; completed evidence is retained
+ok 221 - actual signature pages can precede the final page and have multiple locations
+ok 222 - parseV2TenantConfig: CSV single tenant
+ok 223 - parseV2TenantConfig: CSV multi-tenant with whitespace
+ok 224 - parseV2TenantConfig: JSON map happy path
+ok 225 - parseV2TenantConfig: JSON map multi-key
+ok 226 - parseV2TenantConfig: malformed JSON yields parseError + empty allowlist
+ok 227 - parseV2TenantConfig: JSON array (not object) treated as parse error
+ok 228 - parseV2TenantConfig: empty string sets allowlist to []
+ok 229 - parseV2TenantConfig: whitespace-only sets allowlist to []
+ok 230 - parseV2TenantConfig: undefined env var means default-on (legacyAllowlist null)
+ok 231 - parseV2TenantConfig: disabled list is parsed independently
+ok 232 - describeV2TenantConfig: WARN on parse error
+ok 233 - describeV2TenantConfig: INFO when intentionally empty
+ok 234 - describeV2TenantConfig: INFO default-on
+ok 235 - describeV2TenantConfig: INFO default-on with opt-outs
+ok 236 - isV2Enabled: legacy allowlist mode — only listed tenants enabled
+ok 237 - isV2Enabled: JSON-map allowlist works the same as CSV
+ok 238 - isV2Enabled: malformed allowlist disables v2 for everyone (legacy semantics)
+ok 239 - isV2Enabled: default-on when both env vars unset
+ok 240 - isV2Enabled: default-on minus disabled-list opt-outs
+ok 241 - isV2Enabled: legacy allowlist takes precedence over disabled list when both set
+ok 242 - validateV2TenantConfig: emits exactly one log line per call (default-on)
+ok 243 - validateV2TenantConfig: emits exactly one WARN line on parse error
+ok 244 - validateV2TenantConfig: emits exactly one INFO line for legacy allowlist mode
+ok 245 - validateV2TenantConfig: each call emits exactly one line (no accumulation across calls)
+ok 246 - parsed config is cached: isV2Enabled lookups after validateV2TenantConfig do not re-log or re-parse
+ok 247 - parsed config is cached: env mutation after validate is ignored until cache reset
+ok 248 - isV2Enabled: empty/missing tenantKey is always false
+ok 249 - verifyV1: missing header returns missing_header
+ok 250 - verifyV1: empty array header returns missing_header
+ok 251 - verifyV1: length mismatch returns length_mismatch
+ok 252 - verifyV1: signature mismatch (same length, wrong bytes) returns signature_mismatch
+ok 253 - verifyV1: signature computed with wrong secret returns signature_mismatch
+ok 254 - verifyV1: valid signature returns ok
+ok 255 - verifyV1: array header takes first element
+ok 256 - verifyV2: missing both headers returns missing_header
+ok 257 - verifyV2: missing timestamp header returns missing_header
+ok 258 - verifyV2: missing signature header returns missing_header
+ok 259 - verifyV2: malformed timestamp returns malformed_timestamp
+ok 260 - verifyV2: stale timestamp (older than replay window) returns stale_timestamp
+ok 261 - verifyV2: future timestamp beyond replay window returns stale_timestamp
+ok 262 - verifyV2: length mismatch returns length_mismatch
+ok 263 - verifyV2: signature mismatch (same length, wrong bytes) returns signature_mismatch
+ok 264 - verifyV2: wrong secret returns signature_mismatch
+ok 265 - verifyV2: tampered body returns signature_mismatch
+ok 266 - verifyV2: valid signature returns ok
+ok 267 - verifyV2: sha256= prefix is stripped before comparison
+ok 268 - verifyV2: array headers take first element
+ok 269 - verifyV2: timestamp at exact replay window boundary is accepted
+ok 270 - archive of previously signed documents is present
+ok 271 - every archived signed document still passes its hash checks
+ok 272 - hash checks detect tampering with an archived document
+ok 273 - current code strips certificate pages from archived documents (continuation path)
+ok 274 - current code re-stamps archived documents without compounding certificate pages
+ok 275 - stamping is deterministic in the frozen reference environment
+ok 276 - single-signer: page counts and certificate marker match the reference
+ok 277 - single-signer: stamped field geometry is within tolerance of the reference
+ok 278 - single-signer: certificate contents match the reference
+ok 279 - single-signer: document hash is bound to the marker and printed on the certificate
+ok 280 - single-signer: rendered pages match the reference images
+ok 281 - multi-signer: page counts and certificate marker match the reference
+ok 282 - multi-signer: stamped field geometry is within tolerance of the reference
+ok 283 - multi-signer: certificate contents match the reference
+ok 284 - multi-signer: document hash is bound to the marker and printed on the certificate
+ok 285 - multi-signer: rendered pages match the reference images
+ok 286 - initials: page counts and certificate marker match the reference
+ok 287 - initials: stamped field geometry is within tolerance of the reference
+ok 288 - initials: certificate contents match the reference
+ok 289 - initials: document hash is bound to the marker and printed on the certificate
+ok 290 - initials: rendered pages match the reference images
+ok 291 - fixed-bottom: page counts and certificate marker match the reference
+ok 292 - fixed-bottom: stamped field geometry is within tolerance of the reference
+ok 293 - fixed-bottom: certificate contents match the reference
+ok 294 - fixed-bottom: document hash is bound to the marker and printed on the certificate
+ok 295 - fixed-bottom: rendered pages match the reference images
+ok 296 - continuation-chain: page counts and certificate marker match the reference
+ok 297 - continuation-chain: stamped field geometry is within tolerance of the reference
+ok 298 - continuation-chain: certificate contents match the reference
+ok 299 - continuation-chain: document hash is bound to the marker and printed on the certificate
+ok 300 - continuation-chain: rendered pages match the reference images
+ok 301 - continuation chain keeps the parent's stamped signature and drops the parent certificate
+ok 302 - the representative set covers exactly the seven canonical events (§3.1)
+ok 303 - envelope.sent: v2 wire payload matches §3.2/§3.3 and verifies with the §3.9.1 reference verifier
+ok 304 - envelope.sent: v1 tenants receive the same payload signed with the v1 scheme
+ok 305 - envelope.queried: v2 wire payload matches §3.2/§3.3 and verifies with the §3.9.1 reference verifier
+ok 306 - envelope.queried: v1 tenants receive the same payload signed with the v1 scheme
+ok 307 - envelope.query_resolved: v2 wire payload matches §3.2/§3.3 and verifies with the §3.9.1 reference verifier
+ok 308 - envelope.query_resolved: v1 tenants receive the same payload signed with the v1 scheme
+ok 309 - envelope.declined: v2 wire payload matches §3.2/§3.3 and verifies with the §3.9.1 reference verifier
+ok 310 - envelope.declined: v1 tenants receive the same payload signed with the v1 scheme
+ok 311 - envelope.expired: v2 wire payload matches §3.2/§3.3 and verifies with the §3.9.1 reference verifier
+ok 312 - envelope.expired: v1 tenants receive the same payload signed with the v1 scheme
+ok 313 - envelope.signed: v2 wire payload matches §3.2/§3.3 and verifies with the §3.9.1 reference verifier
+ok 314 - envelope.signed: v1 tenants receive the same payload signed with the v1 scheme
+ok 315 - envelope.retention_breach: v2 wire payload matches §3.2/§3.3 and verifies with the §3.9.1 reference verifier
+ok 316 - envelope.retention_breach: v1 tenants receive the same payload signed with the v1 scheme
+ok 317 - identityVerification accepts the pre-capture sentinel for legacy signers but stays strict (§3.4)
+ok 318 - non-canonical event names never reach the wire (§3.1)
+ok 319 - re-emitting a delivered eventId does not send a second webhook (§3.7)
+ok 320 - atomic send claim enforces the current Archie Doc placement revision
+ok 321 - a locked placement mutation commits review-required before a concurrent send can claim
+ok 322 - resend delivery claims and signing claims atomically exclude each other
+ok 323 - proxy trust rejects incorrectly shortened IPv4-mapped IPv6 subnets
+ok 324 - obsolete globbing dependencies are absent from the application graph
+ok 325 - source maps with huge section offsets cannot block code reconstruction
+ok 326 - selector parsing handles a large flat selector without quadratic work
+ok 327 - application and preview dependency graphs exclude vulnerable release ranges
+ok 328 - UUID name-based and reordered UUIDs reject undersized or out-of-range buffers
+ok 329 - API metadata accepts arbitrary JSON object values after the Zod upgrade
+ok 330 - signer validation preserves field-level errors and strips unknown properties
+ok 331 - Drizzle-generated insert schemas validate with the same Zod runtime
+ok 332 - contact form resolver applies defaults and returns invalid email errors
+ok 333 - wishlist form resolver applies the default kind and returns title errors
+ok 334 - services/GoogleAuthService.ts: Google sign-in rejected logs only safe diagnostic context
+ok 335 - middleware/adminGuard.ts: Unauthorized admin access attempt logs only safe diagnostic context
+ok 336 - services/EnvelopeSendService.ts: Failed to send email logs only safe diagnostic context
+ok 337 - routes.ts: Failed to send reply logs only safe diagnostic context
+ok 338 - services/NotificationService.ts: Failed to send signed notification logs only safe diagnostic context
+ok 339 - routes/resend.ts: Failed to resend email logs only safe diagnostic context
+ok 1 - legacy shape: returns a single address string and family
+ok 2 - all:true shape (autoSelectFamily): returns array of {address, family} objects
+ok 3 - all:true: rejects when any resolved address is private
+ok 4 - legacy shape: rejects private addresses too
+ok 5 - all:true: unresolvable host fails with ENOTFOUND and empty array
+ok 6 - ipv6-only host works in both shapes
+ok 340 - makeSafeLookup

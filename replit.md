@@ -30,7 +30,9 @@ For implementation details and dependency versions, check current source and `pa
 | `npm run db:push`  | `drizzle-kit push` — push schema to DB (no migrations) |
 | `./scripts/run-node-tests.sh` | Run all server Node test suites; also invoked by `scripts/post-merge.sh` |
 | `npx playwright test` | Run browser suites against an already-running test server; see testing guidance below |
-| `./scripts/pre-publish-check.sh` | Full pre-publish gate (typecheck, lint, DB-change preview, build, Node tests, Playwright with its own test server) |
+| `npx tsx scripts/size-guard.ts` | Size guard (`--update` lowers limits, `--report` prints numbers) |
+| `npx tsx scripts/route-table.ts` | Print route table in order, for before/after comparison of code moves |
+| `./scripts/pre-publish-check.sh` | Full pre-publish gate (size guard, typecheck, lint, DB-change preview, build, Node tests, Playwright with its own test server) |
 | `npx eslint .`     | Lint (also in the gate)                                |
 
 Workflow `Start application` runs `npm run dev`. `.replit` configures deployment target `gce` (Reserved VM), `npm run build`, and `node ./dist/index.cjs` (port 5000 → 80). The port binds before route setup; `GET /health` is DB-free and is not a database-readiness check (use the token-gated `GET /ready`).
@@ -43,7 +45,7 @@ Workflow `Start application` runs `npm run dev`. `.replit` configures deployment
 - The configured deployment build does **not** run the test suites automatically. Post-merge checks are not a pre-deployment test gate; use the pre-publish gate below.
 
 ### Pre-publish checks
-`./scripts/pre-publish-check.sh` is the pre-publish gate (also the `pre-publish` validation step). In order, it runs the lockfile URL check, typecheck, lint, the database-change preview, production build, all server Node tests, then the full Playwright suite. The browser suite runs against a test server the script starts and stops on `E2E_PORT` (default 5055), with auth bypass on, schedulers off and a throwaway partner API key. It stops at the first failure and prints GO / NO-GO with per-step timings; logs go to `generated-artifacts/pre-publish/`. It refuses to run in production.
+`./scripts/pre-publish-check.sh` is the pre-publish gate (also the `pre-publish` validation step). In order, it runs the lockfile URL check, the size guard, typecheck, lint, the database-change preview, production build, all server Node tests, then the full Playwright suite. The browser suite runs against a test server the script starts and stops on `E2E_PORT` (default 5055), with auth bypass on, schedulers off and a throwaway partner API key. It stops at the first failure and prints GO / NO-GO with per-step timings; logs go to `generated-artifacts/pre-publish/`. It refuses to run in production.
 
 **Lint:** `npx eslint .` (`eslint.config.js`, type-aware via `tsconfig.eslint.json`). Enforces no unhandled promises (use `await`, `.catch`, or `void` for deliberate fire-and-forget), React hook rules, and blocks `console.*` calls that log personal-data fields (email, names, phone, IP, OTP, tokens); log record IDs or fixed reason codes instead. Style rules are off. Exceptions must be line-scoped `eslint-disable-next-line <rule> -- reason`. The linter is dev-only and is the only reason `minimatch`/`brace-expansion` are in the lockfile; a nested `package.json` override gives `minimatch` `brace-expansion` 5.x (the global 2.x pin breaks it), and the dependency-security test allows them only as dev packages at patched versions.
 
@@ -101,6 +103,35 @@ The three audit prompts live in `client/src/pages/pre-deployment.tsx` (Settings 
 | `update audit prompts` | `REGEN_INSTRUCTION` — rewrite the three prompts (and the card summaries) to match the current code |
 
 Audits are read-only against production; ask before any destructive or schema-changing action.
+
+### Code size and clean-up (approved 2026-12-12)
+Shared discipline with ArchiDoc, Architrak and Ouvro. Baseline on 2026-12-12: 128 application files (`client/src`, `server`, `shared`, no tests), 24,303 lines; 3 files over 1,500 lines; 109 `any`; 15 empty `catch {}`; 13 empty `.catch(() => {})`; 0 type-check errors; all server and browser tests passing. `server/routes.ts` had 1,608 lines and 49 directly registered routes.
+
+**Size guard:** `npx tsx scripts/size-guard.ts` (first step after the lockfile check in the pre-publish gate) fails when:
+- `server/index.ts` or `server/routes.ts` gains lines, routes or `app.use` calls
+- a file passes 1,500 lines
+- a file already over 1,500 lines grows
+- the total of `any`, empty `catch {}` or empty `.catch(() => {})` rises
+
+Limits live in `scripts/size-guard.baseline.json`. After cleaning up, run `--update` to lower them; it never raises them. Raising a limit means editing `limits` and adding a `history` entry with `from`, `to` and a written reason. The guard rejects any change that is not recorded in `history`. Never raise a limit to make a change fit without asking the user.
+
+**Splitting large files:**
+- Move code word for word, with no behaviour change. Bug fixes go in separate changes.
+- Before and after each move, `npx tsx scripts/route-table.ts` must give identical output: the same routes in the same order, with the same middleware around them (the admin guard, API-key check, ID validation).
+- The type-check error count must stay the same (0), and the server and browser tests must pass test by test. The 2026-12-12 test-name lists and route table are in `docs/clean-up-baseline/`.
+- Each moved area gets a test. Do one area per change and checkpoint, then lower the guard limits.
+- Order: settings/wishlist/rollback/backups → soft-delete/restore → field placements and review → envelope admin (create, edit, signers, send, reply) → signer routes part 1 (info, OTP, document) → signer routes part 2 (initial, query, sign, download). Then split `envelope-field-editor.tsx` and `envelope-detail.tsx` into components, then `PdfService.ts`.
+
+**Frozen during clean-up (change only with coordination with ArchiDoc/Architrak):**
+- `/api/v1/*` paths, request and response shapes, errors and rate limits
+- the signed-PDF-fetch URL format
+- the seven webhook events, their payloads, and the `X-Archisign-Signature`/`X-Archisign-Timestamp` v1/v2 signatures
+- headers `X-API-KEY`, `X-Batch-Id` and `X-RateLimit-Remaining`
+- secrets `ARCHIDOC_API_KEY`, `ARCHITRAK_API_KEY`, `ARCHISIGN_WEBHOOK_SECRET`, `ARCHISIGN_SIGNED_URL_SECRET` and the webhook v2 tenant settings
+
+**User decisions on known issues:**
+- Missing actor on "Envelope deleted" audit entries: fix for new entries only. Never back-fill existing audit rows.
+- Unknown `/api/v1/*` addresses answering 401 instead of 404: keep as is for now.
 
 ### Design preview artifact
 - `artifacts/mockup-sandbox/` is the separate **Document view design proposals** artifact, with its own dependencies and managed workflow `artifacts/mockup-sandbox: Component Preview Server`.

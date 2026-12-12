@@ -1,0 +1,25 @@
+  ✓   1 tests/e2e/contacts-picker.spec.ts:40:3 › Contacts picker on New Envelope › groups Archidoc results, supports named signer creation and bumps Recent 
+  ✓   2 tests/e2e/continuation-signing.spec.ts:230:3 › Continuation envelope signing › child signs end-to-end and its certificate cites the original; parent untouched 
+  ✓   3 tests/e2e/continuation-signing.spec.ts:304:3 › Continuation envelope signing › grandchild continuation cites its direct parent, increments sequence, and leaves both ancestors untouched 
+  ✓   4 tests/e2e/dashboard-return.spec.ts:33:1 › all filters and scroll survive detail refresh, PDF viewing and repeated visits 
+  ✓   5 tests/e2e/dashboard-return.spec.ts:86:1 › explicit status selections including none, clearing searches, and presets remain recoverable 
+  ✓   6 tests/e2e/dashboard-return.spec.ts:112:1 › direct and unsafe return links use the dashboard fallback; missing entries retain valid return context 
+  ✓   7 tests/e2e/dashboard-return.spec.ts:124:1 › compact reader loads on demand, renders real pages, preserves focus and fits mobile landscape PDFs 
+  ✓   8 tests/e2e/dashboard-return.spec.ts:200:1 › reader reports load failures, retries, and handles original-only and missing files 
+  ✓   9 tests/e2e/dashboard-return.spec.ts:236:1 › reader explains denied access, missing files and non-PDF responses instead of hiding the cause 
+  ✓  10 tests/e2e/draft-signers.spec.ts:45:3 › Draft signer management › add and remove signers on a draft, then place fields for the new signer 
+  ✓  11 tests/e2e/draft-signers.spec.ts:105:3 › Draft signer management › controls are hidden once the envelope is no longer a draft 
+  ✓  12 tests/e2e/field-editor.spec.ts:77:3 › Guided field-placement editor › rail, guided unlock, selection, save warning, free mode 
+  ✓  13 tests/e2e/field-editor.spec.ts:249:3 › Guided field-placement editor › undo after a save cannot restore deleted fields 
+  ✓  14 tests/e2e/guided-signing-flow.spec.ts:131:3 › Guided signing flow › complete external-signer journey end-to-end 
+  ✓  15 tests/e2e/initial-send-message.spec.ts:34:3 › Contextual message before initial send › envelope detail prompts, pre-fills, cancels safely, and submits the message 
+  ✓  16 tests/e2e/initial-send-message.spec.ts:63:3 › Contextual message before initial send › field editor shows the same prompt after its placement warning 
+  ✓  17 tests/e2e/recipient-clear-flow.spec.ts:48:1 › review advances once per page, combined final consent is explicit, locations are accurate 
+  ✓  18 tests/e2e/recipient-clear-flow.spec.ts:70:1 › single-page mobile review uses keyboard consent and downloads only when everyone finished 
+  ✓  19 tests/e2e/recipient-clear-flow.spec.ts:87:1 › resumed review, failures and backward navigation retain progress 
+  ✓  20 tests/e2e/recipient-clear-flow.spec.ts:107:1 › check document status reports signer progress and reveals the download once everyone has signed 
+  ✓  21 tests/e2e/selective-resend.spec.ts:77:3 › Selective invitation resend › defaults pending signers on and submits only the chosen recipient 
+  ✓  22 tests/e2e/sidebar-status-filter.spec.ts:28:3 › Sidebar status filters › clicking a sidebar status filters the dashboard; clearing restores the default view 
+  ✓  23 tests/e2e/sidebar-status-filter.spec.ts:56:3 › Sidebar status filters › back/forward keeps URL, filter, and stored selection aligned 
+  ✓  24 tests/e2e/sidebar-status-filter.spec.ts:92:3 › Sidebar status filters › direct link ?status=draft pre-filters on load 
+  ✓  25 tests/e2e/styles-security-upgrade.spec.ts:5:1 › security toolchain upgrade preserves theme and component utilities 
