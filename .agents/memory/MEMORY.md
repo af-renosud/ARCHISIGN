@@ -16,3 +16,4 @@
 - [Signed-PDF reference determinism](pdf-reference-determinism.md) — freeze TZ/Date/random to stamp repeatably; compare facts not bytes; archive fixtures are append-only.
 - [Lint and schema gate](lint-and-schema-gate.md) — keep minimatch's nested brace-expansion 5.x override; production schema comparison goes via read-only agent SQL snapshot.
 - [Backup drill and alerts](backup-restore-drill.md) — identity ids need OVERRIDING SYSTEM VALUE; dev DB has test envelopes without files; never send real mail from tests.
+- [Word-for-word code split method](code-split-method.md) — prove moves verbatim (checker-derived props, cmp, export-key diff); facades use explicit re-export lists.
