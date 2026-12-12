@@ -67,6 +67,27 @@
       "from": 1524,
       "to": 1504,
       "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.lines",
+      "from": 1504,
+      "to": 1205,
+      "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.routes",
+      "from": 32,
+      "to": 25,
+      "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "oversized.server/routes.ts",
+      "from": 1504,
+      "to": null,
+      "reason": "now within the 1500-line limit"
     }
   ],
   "limits": {
@@ -78,14 +99,13 @@
         "mounts": 7
       },
       "server/routes.ts": {
-        "lines": 1504,
-        "routes": 32,
+        "lines": 1205,
+        "routes": 25,
         "mounts": 6
       }
     },
     "oversized": {
       "client/src/pages/envelope-field-editor.tsx": 1892,
-      "server/routes.ts": 1504,
       "client/src/pages/envelope-detail.tsx": 1587
     },
     "totals": {
