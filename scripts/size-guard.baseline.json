@@ -25,7 +25,29 @@
       "emptyCatchCallback": 13
     }
   },
-  "history": [],
+  "history": [
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.lines",
+      "from": 1608,
+      "to": 1524,
+      "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.routes",
+      "from": 49,
+      "to": 34,
+      "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "oversized.server/routes.ts",
+      "from": 1608,
+      "to": 1524,
+      "reason": "lowered automatically after clean-up"
+    }
+  ],
   "limits": {
     "maxFileLines": 1500,
     "mainFiles": {
@@ -35,14 +57,14 @@
         "mounts": 7
       },
       "server/routes.ts": {
-        "lines": 1608,
-        "routes": 49,
+        "lines": 1524,
+        "routes": 34,
         "mounts": 6
       }
     },
     "oversized": {
       "client/src/pages/envelope-field-editor.tsx": 1892,
-      "server/routes.ts": 1608,
+      "server/routes.ts": 1524,
       "client/src/pages/envelope-detail.tsx": 1587
     },
     "totals": {

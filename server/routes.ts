@@ -4,14 +4,13 @@ import { storage, type DbExecutor } from "./storage";
 import { db, pool } from "./db";
 import { buildReadinessHandler } from "./routes/readiness";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { insertRollbackVersionSchema, insertBackupSchema, createEnvelopeRequestSchema, createSignerRequestSchema, createApiEnvelopeRequestSchema, sendEnvelopeRequestSchema, wishlistCreateRequestSchema, wishlistUpdateRequestSchema } from "@shared/schema";
+import { insertBackupSchema, createEnvelopeRequestSchema, createSignerRequestSchema, createApiEnvelopeRequestSchema, sendEnvelopeRequestSchema } from "@shared/schema";
 import { z } from "zod";
 import { upload } from "./middleware/pdfUpload";
 import path from "path";
 import fs from "fs";
 import fsPromises from "fs/promises";
-import { uploadFile, downloadFile, streamFileToResponse, fileExists, deleteFile, downloadBackup, deleteBackupFile } from "./fileStorage";
-import { createJsonBackup } from "./services/BackupService";
+import { uploadFile, downloadFile, streamFileToResponse, fileExists, deleteFile } from "./fileStorage";
 import { getPageCount, stampSignedPdf, renderCertificatePdf, type EnvelopeCertificateContext } from "./services/PdfService";
 import { generateToken, generateOtp, hashOtp, verifyOtp, buildSigningLink, generateAuthenticationId } from "./services/SecurityService";
 import { sendReplyNotification, sendOtpEmail, sendQueryNotification, sendCompletionNotifications, sendFirmSigningNotification, loadEmailSettings, getGmailProfile } from "./services/NotificationService";
@@ -22,6 +21,10 @@ import { buildAdminGuard } from "./middleware/adminGuard";
 import { buildV1EnvelopesRouter, buildSignedPdfFetchHandler, mintSignedPdfUrl } from "./routes/v1Envelopes";
 import { buildV1ContactsRouter } from "./routes/v1Contacts";
 import { buildContactsRouter } from "./routes/contacts";
+import { registerSettingsRoutes } from "./routes/settings";
+import { registerWishlistRoutes } from "./routes/wishlist";
+import { registerRollbackVersionRoutes } from "./routes/rollbackVersions";
+import { registerBackupRoutes } from "./routes/backups";
 import { buildResendHandler } from "./routes/resend";
 import { ContactService } from "./services/ContactService";
 import { autoPlaceFooterInitials } from "./services/InitialPlacementService";
@@ -1486,50 +1489,9 @@ export async function registerRoutes(
     }
   }));
 
-  app.get("/api/settings", asyncHandler(async (_req, res) => {
-    res.json(await storage.getAllSettings());
-  }));
-  app.get("/api/settings/:key", asyncHandler(async (req, res) => {
-    const setting = await storage.getSetting(req.params.key);
-    if (!setting) return res.status(404).json({ error: "Setting not found" });
-    res.json(setting);
-  }));
-  app.put("/api/settings", asyncHandler(async (req, res) => {
-    if (!Array.isArray(req.body)) return res.status(400).json({ error: "Expected array of settings" });
-    const results = [];
-    for (const s of req.body) {
-      if (!s.key || !s.value || !s.label) continue;
-      results.push(await storage.upsertSetting(s));
-    }
-    res.json(results);
-  }));
+  registerSettingsRoutes(app);
 
-  app.get("/api/wishlist", asyncHandler(async (_req, res) => {
-    res.json(await storage.getWishlistItems());
-  }));
-  app.post("/api/wishlist", asyncHandler(async (req, res) => {
-    const parsed = wishlistCreateRequestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
-    const created = await storage.createWishlistItem({
-      title: parsed.data.title,
-      description: parsed.data.description ?? null,
-      kind: parsed.data.kind,
-      createdBy: (req.user as any)?.email ?? null,
-    });
-    res.status(201).json(created);
-  }));
-  app.patch("/api/wishlist/:id", validateId, asyncHandler(async (req, res) => {
-    const id = (req as any).validatedId;
-    const parsed = wishlistUpdateRequestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
-    const updated = await storage.updateWishlistItem(id, parsed.data as any);
-    if (!updated) return res.status(404).json({ message: "Wishlist item not found" });
-    res.json(updated);
-  }));
-  app.delete("/api/wishlist/:id", validateId, asyncHandler(async (req, res) => {
-    await storage.deleteWishlistItem((req as any).validatedId);
-    res.json({ success: true });
-  }));
+  registerWishlistRoutes(app);
 
   app.post("/api/envelopes/:id/soft-delete", validateId, asyncHandler(async (req, res) => {
     const id = (req as any).validatedId;
@@ -1554,55 +1516,9 @@ export async function registerRoutes(
     res.json(envelope);
   }));
 
-  app.get("/api/rollback-versions", asyncHandler(async (_req, res) => {
-    res.json(await storage.getRollbackVersions());
-  }));
-  app.post("/api/rollback-versions", asyncHandler(async (req, res) => {
-    const parsed = insertRollbackVersionSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
-    res.json(await storage.createRollbackVersion(parsed.data));
-  }));
-  app.patch("/api/rollback-versions/:id", validateId, asyncHandler(async (req, res) => {
-    const id = (req as any).validatedId;
-    const allowedFields: Record<string, unknown> = {};
-    if (req.body.versionLabel !== undefined) allowedFields.versionLabel = req.body.versionLabel;
-    if (req.body.note !== undefined) allowedFields.note = req.body.note;
-    if (req.body.status !== undefined) {
-      if (!["active", "superseded"].includes(req.body.status)) return res.status(400).json({ message: "Invalid status" });
-      allowedFields.status = req.body.status;
-    }
-    const updated = await storage.updateRollbackVersion(id, allowedFields);
-    if (!updated) return res.status(404).json({ message: "Version not found" });
-    res.json(updated);
-  }));
-  app.delete("/api/rollback-versions/:id", validateId, asyncHandler(async (req, res) => {
-    await storage.deleteRollbackVersion((req as any).validatedId);
-    res.json({ success: true });
-  }));
+  registerRollbackVersionRoutes(app);
 
-  app.get("/api/backups", asyncHandler(async (_req, res) => {
-    res.json(await storage.getBackups());
-  }));
-  app.post("/api/backups", asyncHandler(async (_req, res) => {
-    res.json(await createJsonBackup("manual"));
-  }));
-  app.get("/api/backups/:id/download", validateId, asyncHandler(async (req, res) => {
-    const id = (req as any).validatedId;
-    const backup = (await storage.getBackups()).find(b => b.id === id);
-    if (!backup) return res.status(404).json({ message: "Backup not found" });
-    const backupData = await downloadBackup(backup.filename);
-    if (!backupData) return res.status(404).json({ message: "Backup file not found" });
-    res.setHeader("Content-Type", "application/json");
-    res.setHeader("Content-Disposition", `attachment; filename="${backup.filename}"`);
-    res.send(backupData);
-  }));
-  app.delete("/api/backups/:id", validateId, asyncHandler(async (req, res) => {
-    const id = (req as any).validatedId;
-    const backup = (await storage.getBackups()).find(b => b.id === id);
-    if (backup) await deleteBackupFile(backup.filename);
-    await storage.deleteBackup(id);
-    res.json({ success: true });
-  }));
+  registerBackupRoutes(app);
 
   return httpServer;
 }
