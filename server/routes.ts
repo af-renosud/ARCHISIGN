@@ -23,6 +23,7 @@ import { buildV1ContactsRouter } from "./routes/v1Contacts";
 import { buildContactsRouter } from "./routes/contacts";
 import { registerSettingsRoutes } from "./routes/settings";
 import { registerWishlistRoutes } from "./routes/wishlist";
+import { registerEnvelopeDeletionRoutes } from "./routes/envelopeDeletion";
 import { registerRollbackVersionRoutes } from "./routes/rollbackVersions";
 import { registerBackupRoutes } from "./routes/backups";
 import { buildResendHandler } from "./routes/resend";
@@ -1493,28 +1494,7 @@ export async function registerRoutes(
 
   registerWishlistRoutes(app);
 
-  app.post("/api/envelopes/:id/soft-delete", validateId, asyncHandler(async (req, res) => {
-    const id = (req as any).validatedId;
-    const { reason } = req.body || {};
-    if (!reason || typeof reason !== "string" || reason.trim().length === 0) {
-      return res.status(400).json({ message: "A reason for deletion is required" });
-    }
-    const envelope = await storage.softDeleteEnvelope(id);
-    if (!envelope) return res.status(404).json({ message: "Envelope not found" });
-    await storage.createAuditEvent({
-      envelopeId: id, eventType: "Envelope deleted",
-      actorEmail: (req.user as any)?.email || null,
-      ipAddress: req.ip || null,
-      metadata: JSON.stringify({ reason: reason.trim() }),
-    });
-    res.json(envelope);
-  }));
-  app.post("/api/envelopes/:id/restore", validateId, asyncHandler(async (req, res) => {
-    const id = (req as any).validatedId;
-    const envelope = await storage.restoreEnvelope(id);
-    if (!envelope) return res.status(404).json({ message: "Envelope not found" });
-    res.json(envelope);
-  }));
+  registerEnvelopeDeletionRoutes(app);
 
   registerRollbackVersionRoutes(app);
 
