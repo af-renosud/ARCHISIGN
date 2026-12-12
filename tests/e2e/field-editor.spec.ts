@@ -287,4 +287,44 @@ test.describe("Guided field-placement editor", () => {
     expect(await storedIds()).not.toContain(deletedId);
     await expect(page.getByText("Save failed")).toHaveCount(0);
   });
+
+  // Covers the editor parts not exercised above, after the page was split into
+  // header, sidebar, rail, canvas and dialog components.
+  test("page buttons, resize handles and per-signer checklist", async ({ page }) => {
+    const { envelopeId, signer } = await createEnvelope();
+    await gotoFieldEditor(page, envelopeId);
+
+    // Free mode so the next/previous buttons can move across pages.
+    await page.getByTestId("select-editor-mode").click();
+    await page.getByTestId("option-editor-mode-free").click();
+    await expect(page.getByTestId("button-prev-page")).toBeDisabled();
+    await page.getByTestId("button-next-page").click();
+    await expect(page.getByTestId("text-page-indicator")).toHaveText(`Page 2 of ${TOTAL_PAGES}`);
+    await page.getByTestId("button-prev-page").click();
+    await expect(page.getByTestId("text-page-indicator")).toHaveText(`Page 1 of ${TOTAL_PAGES}`);
+
+    // Selecting a field shows its eight resize handles; dragging one widens it.
+    await page.getByTestId("button-add-signature").click();
+    await page.getByTestId("sidebar-field-row-0").click();
+    const field = page.getByTestId("field-overlay-selected-0");
+    await expect(field).toBeVisible();
+    for (const h of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) {
+      await expect(page.getByTestId(`resize-handle-${h}-0`)).toBeVisible();
+    }
+    const before = (await field.boundingBox())!;
+    const handle = (await page.getByTestId("resize-handle-e-0").boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 60, handle.y + handle.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await field.boundingBox())!.width).toBeGreaterThan(before.width + 20);
+
+    // The first signer's checklist starts expanded with counts and the pages
+    // still missing initials; the toggle collapses it.
+    const checklist = page.getByTestId(`checklist-signer-${signer.id}`);
+    await expect(checklist).toContainText("Signatures");
+    await expect(checklist).toContainText("No initial on pages: 1, 2, 3");
+    await page.getByTestId(`button-toggle-signer-${signer.id}`).click();
+    await expect(checklist).not.toContainText("Signatures");
+  });
 });

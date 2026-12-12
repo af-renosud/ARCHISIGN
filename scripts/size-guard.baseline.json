@@ -130,6 +130,13 @@
       "from": 7,
       "to": 2,
       "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "oversized.client/src/pages/envelope-field-editor.tsx",
+      "from": 1892,
+      "to": null,
+      "reason": "now within the 1500-line limit"
     }
   ],
   "limits": {
@@ -147,7 +154,6 @@
       }
     },
     "oversized": {
-      "client/src/pages/envelope-field-editor.tsx": 1892,
       "client/src/pages/envelope-detail.tsx": 1587
     },
     "totals": {

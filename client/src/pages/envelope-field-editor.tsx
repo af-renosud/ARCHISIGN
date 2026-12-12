@@ -1,138 +1,28 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  PenTool,
-  Type,
-  Calendar,
-  Trash2,
-  GripVertical,
-  Save,
-  Lock,
-  Move,
-  Check,
-  CheckCircle2,
-  AlertTriangle,
-  Sparkles,
-  Unlock,
-  SendHorizonal,
-} from "lucide-react";
 import type { Envelope, Signer, Annotation } from "@shared/schema";
-
-type FieldType = "signature" | "initial" | "date" | "text";
-type SignaturePlacementMode = "fixed_bottom_centre" | "admin_placed";
-type EditorMode = "guided" | "free";
-
-interface PlacedField {
-  id?: number;
-  type: FieldType;
-  signerId: number;
-  pageNumber: number;
-  xPos: number;
-  yPos: number;
-  width: number;
-  height: number;
-  value?: string;
-  isNew?: boolean;
-}
-
-type PlacementReason = { code: string; message: string };
-
-function parsePlacementReasons(value: string | null | undefined): PlacementReason[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed)
-      ? parsed.filter((reason) => reason && typeof reason.message === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-const FIELD_DEFAULTS: Record<FieldType, { width: number; height: number; label: string }> = {
-  signature: { width: 0.25, height: 0.08, label: "Signature" },
-  initial: { width: 0.08, height: 0.04, label: "Initial" },
-  date: { width: 0.15, height: 0.03, label: "Date" },
-  text: { width: 0.3, height: 0.04, label: "Fixed Text" },
-};
-
-const FIELD_COLORS: Record<FieldType, string> = {
-  signature: "border-red-500 bg-red-50 dark:bg-red-950/30",
-  initial: "border-blue-500 bg-blue-50 dark:bg-blue-950/30",
-  date: "border-green-500 bg-green-50 dark:bg-green-950/30",
-  text: "border-purple-500 bg-purple-50 dark:bg-purple-950/30",
-};
-
-const FIELD_DOT_COLORS: Record<FieldType, string> = {
-  signature: "bg-red-500",
-  initial: "bg-blue-500",
-  date: "bg-green-500",
-  text: "bg-purple-500",
-};
-
-const FIELD_BUTTON_COLORS: Record<FieldType, string> = {
-  signature:
-    "border-2 border-red-500 bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/40 dark:hover:bg-red-950/60 dark:text-red-200 dark:border-red-400",
-  initial:
-    "border-2 border-blue-500 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:hover:bg-blue-950/60 dark:text-blue-200 dark:border-blue-400",
-  date:
-    "border-2 border-green-500 bg-green-50 hover:bg-green-100 text-green-700 dark:bg-green-950/40 dark:hover:bg-green-950/60 dark:text-green-200 dark:border-green-400",
-  text:
-    "border-2 border-purple-500 bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:hover:bg-purple-950/60 dark:text-purple-200 dark:border-purple-400",
-};
-
-const FIELD_ICONS: Record<FieldType, typeof PenTool> = {
-  signature: PenTool,
-  initial: Type,
-  date: Calendar,
-  text: Type,
-};
-
-const CLICK_THRESHOLD_PX = 4;
-const MIN_FIELD_W = 0.03;
-const MIN_FIELD_H = 0.015;
-
-type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
-
-const RESIZE_HANDLES: { handle: ResizeHandle; style: React.CSSProperties; cursor: string }[] = [
-  { handle: "nw", style: { left: 0, top: 0, transform: "translate(-50%, -50%)" }, cursor: "nwse-resize" },
-  { handle: "n", style: { left: "50%", top: 0, transform: "translate(-50%, -50%)" }, cursor: "ns-resize" },
-  { handle: "ne", style: { right: 0, top: 0, transform: "translate(50%, -50%)" }, cursor: "nesw-resize" },
-  { handle: "e", style: { right: 0, top: "50%", transform: "translate(50%, -50%)" }, cursor: "ew-resize" },
-  { handle: "se", style: { right: 0, bottom: 0, transform: "translate(50%, 50%)" }, cursor: "nwse-resize" },
-  { handle: "s", style: { left: "50%", bottom: 0, transform: "translate(-50%, 50%)" }, cursor: "ns-resize" },
-  { handle: "sw", style: { left: 0, bottom: 0, transform: "translate(-50%, 50%)" }, cursor: "nesw-resize" },
-  { handle: "w", style: { left: 0, top: "50%", transform: "translate(-50%, -50%)" }, cursor: "ew-resize" },
-];
+import { FieldEditorHeader } from "@/components/field-editor/FieldEditorHeader";
+import { FieldEditorSidebar } from "@/components/field-editor/FieldEditorSidebar";
+import { FieldEditorPageRail } from "@/components/field-editor/FieldEditorPageRail";
+import { FieldEditorCanvas } from "@/components/field-editor/FieldEditorCanvas";
+import { FieldEditorDialogs } from "@/components/field-editor/FieldEditorDialogs";
+import {
+  type FieldType,
+  type SignaturePlacementMode,
+  type EditorMode,
+  type PlacedField,
+  type ResizeHandle,
+  type SavePrompt,
+  parsePlacementReasons,
+  FIELD_DEFAULTS,
+  CLICK_THRESHOLD_PX,
+  MIN_FIELD_W,
+  MIN_FIELD_H,
+} from "@/components/field-editor/fieldEditorConfig";
 
 export default function EnvelopeFieldEditor() {
   const { id } = useParams<{ id: string }>();
@@ -159,11 +49,7 @@ export default function EnvelopeFieldEditor() {
   } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [confirmPageOpen, setConfirmPageOpen] = useState<number | null>(null);
-  const [savePromptOpen, setSavePromptOpen] = useState<{
-    missingSignature: string[];
-    pagesMissingInitial: { signer: string; pages: number[] }[];
-    intent: "save" | "send";
-  } | null>(null);
+  const [savePromptOpen, setSavePromptOpen] = useState<SavePrompt | null>(null);
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [sendMessage, setSendMessage] = useState("");
   const [expandedSigners, setExpandedSigners] = useState<Set<number>>(new Set());
@@ -1011,882 +897,114 @@ export default function EnvelopeFieldEditor() {
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      <div className="border-b bg-background px-4 py-3 flex items-center justify-between gap-3 flex-shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/envelopes/${id}`)} data-testid="button-back">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="min-w-0">
-            <h1 className="text-sm font-semibold truncate" data-testid="text-editor-title">
-              Place Fields — {envelope.subject}
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Page {currentPage} of {totalPages}
-              {selectedSignerId != null && ` — ${signerName(selectedSignerId)}`}
-              {(() => {
-                const c = pageSummary(currentPage).counts;
-                return ` — ${c.signature} sig, ${c.initial} init, ${c.date} date`;
-              })()}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <Badge
-            variant={editorMode === "guided" ? "default" : "secondary"}
-            className="hidden sm:inline-flex"
-            data-testid="badge-editor-mode"
-          >
-            {editorMode === "guided" ? "Guided" : "Free"} mode
-          </Badge>
-          <Button
-            variant="outline"
-            onClick={() => handleSaveClick("save")}
-            disabled={saveMutation.isPending || saveAndSendMutation.isPending}
-            data-testid="button-save-fields"
-          >
-            <Save className="h-4 w-4 mr-2" />
-            {saveMutation.isPending ? "Saving..." : "Save Fields"}
-          </Button>
-          {isArchidocPlacement && placementNeedsReview && (
-            <Button
-              onClick={() => approvePlacementMutation.mutate()}
-              disabled={saveMutation.isPending || saveAndSendMutation.isPending || approvePlacementMutation.isPending}
-              data-testid="button-approve-placement"
-            >
-              <CheckCircle2 className="h-4 w-4 mr-2" />
-              {approvePlacementMutation.isPending ? "Approving..." : "Save & Approve"}
-            </Button>
-          )}
-          {envelope.status === "draft" && (
-            <Button
-              onClick={() => handleSaveClick("send")}
-              disabled={saveMutation.isPending || saveAndSendMutation.isPending || approvePlacementMutation.isPending || placementNeedsReview}
-              data-testid="button-send-envelope"
-            >
-              <SendHorizonal className="h-4 w-4 mr-2" />
-              {saveAndSendMutation.isPending ? "Sending..." : "Send"}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {isArchidocPlacement && (
-        <div
-          className={`border-b px-4 py-3 flex items-start gap-3 ${
-            placementNeedsReview
-              ? "bg-amber-50 dark:bg-amber-950/20 border-amber-300"
-              : "bg-green-50 dark:bg-green-950/20 border-green-300"
-          }`}
-          data-testid="banner-placement-review"
-        >
-          {placementNeedsReview ? (
-            <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
-          ) : (
-            <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
-          )}
-          <div className="min-w-0">
-            <p className="text-sm font-medium">
-              {placementNeedsReview
-                ? "Check every signer’s field, then select Save & Approve."
-                : envelope.placementReviewState === "approved"
-                  ? "This placement has been reviewed and approved."
-                  : "Signer-specific anchors resolved with high confidence."}
-            </p>
-            {placementReasons.length > 0 && (
-              <p className="text-xs text-muted-foreground mt-1">
-                {placementReasons.map((reason) => reason.message).join(" ")}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+      <FieldEditorHeader
+        navigate={navigate}
+        id={id}
+        envelope={envelope}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        selectedSignerId={selectedSignerId}
+        signerName={signerName}
+        pageSummary={pageSummary}
+        editorMode={editorMode}
+        handleSaveClick={handleSaveClick}
+        saveMutation={saveMutation}
+        saveAndSendMutation={saveAndSendMutation}
+        isArchidocPlacement={isArchidocPlacement}
+        placementNeedsReview={placementNeedsReview}
+        approvePlacementMutation={approvePlacementMutation}
+        placementReasons={placementReasons}
+      />
 
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
-        <div className="w-64 border-r bg-muted/30 p-4 flex flex-col gap-4 overflow-y-auto flex-shrink-0">
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Assign to Signer
-            </label>
-            <Select
-              value={selectedSignerId?.toString() ?? ""}
-              onValueChange={(v) => setSelectedSignerId(Number(v))}
-            >
-              <SelectTrigger data-testid="select-signer">
-                <SelectValue placeholder="Select signer" />
-              </SelectTrigger>
-              <SelectContent>
-                {envelope.signers.map((s) => (
-                  <SelectItem key={s.id} value={s.id.toString()}>
-                    {s.fullName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Editor Mode
-            </label>
-            <Select
-              value={editorMode}
-              onValueChange={(v) => {
-                const next = v as EditorMode;
-                setEditorMode(next);
-                if (next === "free") {
-                  setMaxUnlockedPage(totalPages);
-                } else {
-                  // Free → Guided: clamp gating back to the current page so
-                  // earlier progress is preserved but later pages re-lock.
-                  setMaxUnlockedPage((prev) =>
-                    Math.min(prev, Math.max(currentPage, 1))
-                  );
-                }
-              }}
-            >
-              <SelectTrigger data-testid="select-editor-mode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="guided" data-testid="option-editor-mode-guided">
-                  <span className="flex items-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Guided (page-by-page)
-                  </span>
-                </SelectItem>
-                <SelectItem value="free" data-testid="option-editor-mode-free">
-                  <span className="flex items-center gap-2">
-                    <Unlock className="h-3.5 w-3.5" />
-                    Free (all pages)
-                  </span>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-[11px] text-muted-foreground/80 mt-1.5 leading-snug">
-              {editorMode === "guided"
-                ? "Confirm each page complete before the next unlocks."
-                : "All pages are scrollable and editable at once."}
-            </p>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Signature Placement
-            </label>
-            <Select
-              value={placementMode}
-              onValueChange={(v) => {
-                const mode = v as SignaturePlacementMode;
-                const previous = placementMode;
-                setPlacementMode(mode);
-                placementModeMutation.mutate({ mode, previous });
-              }}
-              disabled={placementModeMutation.isPending}
-            >
-              <SelectTrigger data-testid="select-placement-mode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="fixed_bottom_centre" data-testid="option-mode-fixed">
-                  <span className="flex items-center gap-2">
-                    <Lock className="h-3.5 w-3.5" />
-                    Bottom-centre (locked)
-                  </span>
-                </SelectItem>
-                <SelectItem value="admin_placed" data-testid="option-mode-admin">
-                  <span className="flex items-center gap-2">
-                    <Move className="h-3.5 w-3.5" />
-                    Admin-placed (free)
-                  </span>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-[11px] text-muted-foreground/80 mt-1.5 leading-snug">
-              {placementMode === "admin_placed"
-                ? "Signature box uses the field position you drag below."
-                : "Signature box is forced to the page bottom regardless of where you drop the field."}
-            </p>
-          </div>
-
-          <div>
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Add Field
-            </label>
-            <div className="flex flex-col gap-2">
-              {(["signature", "initial", "date", "text"] as FieldType[]).map((type) => {
-                const Icon = FIELD_ICONS[type];
-                return (
-                  <Button
-                    key={type}
-                    variant="outline"
-                    size="sm"
-                    className={`justify-start gap-2 font-semibold shadow-sm ${FIELD_BUTTON_COLORS[type]}`}
-                    onClick={() => addField(type)}
-                    disabled={!selectedSignerId}
-                    data-testid={`button-add-${type}`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {FIELD_DEFAULTS[type].label}
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="border-t pt-4">
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="auto-initials"
-                checked={autoInitialIds.length > 0}
-                disabled={
-                  !pdfIsLocal ||
-                  autoInitialsMutation.isPending ||
-                  removeAutoInitialsMutation.isPending
-                }
-                onCheckedChange={(checked) => {
-                  if (checked) {
-                    autoInitialsMutation.mutate();
-                  } else if (autoInitialIds.length > 0) {
-                    removeAutoInitialsMutation.mutate(autoInitialIds);
-                  }
-                }}
-                data-testid="checkbox-auto-initials"
-              />
-              <div className="min-w-0">
-                <label
-                  htmlFor="auto-initials"
-                  className={`text-xs font-medium block ${pdfIsLocal ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground"}`}
-                >
-                  Initials in every page footer
-                </label>
-                {pdfIsLocal ? (
-                  <p className="text-[11px] text-muted-foreground/80 mt-0.5 leading-snug">
-                    Adds one initial box per signer at the bottom of each page. Boxes stay
-                    editable — drag or delete any of them afterwards.
-                  </p>
-                ) : (
-                  <p
-                    className="text-[11px] text-muted-foreground/80 mt-0.5 leading-snug"
-                    data-testid="text-auto-initials-unavailable"
-                  >
-                    Unavailable for this envelope: its PDF is hosted externally and not stored
-                    in Archisign, so footer positions cannot be computed. Place initial boxes
-                    manually instead.
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t pt-4">
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Fields on Page {currentPage}
-            </label>
-            {currentPageFields.length === 0 ? (
-              <p className="text-xs text-muted-foreground/60">No fields placed on this page</p>
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                {currentPageFields.map((f) => {
-                  const Icon = FIELD_ICONS[f.type];
-                  const isSelected = selectedFieldIndex === f.index;
-                  return (
-                    <div
-                      key={f.index}
-                      ref={(el) => {
-                        if (el) sidebarFieldRefs.current.set(f.index, el);
-                        else sidebarFieldRefs.current.delete(f.index);
-                      }}
-                      onClick={() => onSidebarFieldClick(f.index, f.pageNumber)}
-                      className={`flex items-center justify-between gap-1 text-xs rounded p-1.5 border cursor-pointer transition-colors ${
-                        isSelected
-                          ? "bg-primary/10 border-primary ring-1 ring-primary"
-                          : "bg-background hover:bg-muted/40"
-                      }`}
-                      data-testid={`sidebar-field-row-${f.index}`}
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Icon className="h-3 w-3 flex-shrink-0" />
-                        <span className="truncate">
-                          {f.type === "text" ? (f.value || "Fixed text") : signerName(f.signerId)}
-                        </span>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-5 w-5 p-0"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeField(f.index);
-                        }}
-                        data-testid={`button-remove-field-${f.index}`}
-                      >
-                        <Trash2 className="h-3 w-3 text-destructive" />
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {selectedFieldIndex !== null && (
-              <p className="text-[10px] text-muted-foreground/70 mt-1.5 italic">
-                Press Delete or Backspace to remove the selected field.
-              </p>
-            )}
-            {selectedFieldIndex !== null && fields[selectedFieldIndex]?.type === "text" && (
-              <div className="mt-3 space-y-1.5">
-                <Label htmlFor="fixed-text-value" className="text-xs">Fixed text</Label>
-                <Input
-                  id="fixed-text-value"
-                  value={fields[selectedFieldIndex].value ?? ""}
-                  maxLength={500}
-                  onChange={(event) => {
-                    const value = event.target.value.replace(/[\r\n]/g, " ");
-                    setFields((current) => current.map((field, index) =>
-                      index === selectedFieldIndex ? { ...field, value } : field
-                    ));
-                  }}
-                  placeholder="Enter text shown on the document"
-                  data-testid="input-fixed-text-value"
-                />
-                <p className="text-[10px] text-muted-foreground">
-                  Visible to every signer and locked after sending.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t pt-4">
-            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Per-Signer Checklist
-            </label>
-            <div className="flex flex-col gap-2">
-              {envelope.signers.map((s) => {
-                const expanded = expandedSigners.has(s.id);
-                const sigCount = fields.filter((f) => f.signerId === s.id && f.type === "signature").length;
-                const initCount = fields.filter((f) => f.signerId === s.id && f.type === "initial").length;
-                const dateCount = fields.filter((f) => f.signerId === s.id && f.type === "date").length;
-                const pagesWithoutInitial: number[] = [];
-                for (let p = 1; p <= totalPages; p++) {
-                  if (!fields.some((f) => f.signerId === s.id && f.type === "initial" && f.pageNumber === p)) {
-                    pagesWithoutInitial.push(p);
-                  }
-                }
-                const missingSig = placementMode === "admin_placed" && sigCount === 0;
-                return (
-                  <div
-                    key={s.id}
-                    className="rounded border bg-background"
-                    data-testid={`checklist-signer-${s.id}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleSignerExpanded(s.id)}
-                      className="w-full flex items-center justify-between gap-2 p-2 text-left"
-                      data-testid={`button-toggle-signer-${s.id}`}
-                    >
-                      <span className="text-xs font-medium truncate flex-1">{s.fullName}</span>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        {missingSig && (
-                          <AlertTriangle className="h-3 w-3 text-amber-500" />
-                        )}
-                        <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
-                          {sigCount + initCount + dateCount}
-                        </Badge>
-                        <ChevronDown
-                          className={`h-3 w-3 transition-transform ${expanded ? "rotate-180" : ""}`}
-                        />
-                      </div>
-                    </button>
-                    {expanded && (
-                      <div className="px-2 pb-2 text-[11px] space-y-1 text-muted-foreground">
-                        <div className="flex justify-between">
-                          <span className="flex items-center gap-1">
-                            <span className={`h-1.5 w-1.5 rounded-full ${FIELD_DOT_COLORS.signature}`} />
-                            Signatures
-                          </span>
-                          <span>{sigCount}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="flex items-center gap-1">
-                            <span className={`h-1.5 w-1.5 rounded-full ${FIELD_DOT_COLORS.initial}`} />
-                            Initials
-                          </span>
-                          <span>{initCount}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="flex items-center gap-1">
-                            <span className={`h-1.5 w-1.5 rounded-full ${FIELD_DOT_COLORS.date}`} />
-                            Dates
-                          </span>
-                          <span>{dateCount}</span>
-                        </div>
-                        {pagesWithoutInitial.length > 0 && (
-                          <div className="pt-1 border-t">
-                            <p className="text-amber-600 dark:text-amber-400">
-                              No initial on page{pagesWithoutInitial.length > 1 ? "s" : ""}: {pagesWithoutInitial.join(", ")}
-                            </p>
-                          </div>
-                        )}
-                        {missingSig && (
-                          <p className="text-amber-600 dark:text-amber-400 pt-1 border-t">
-                            No signature placed.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <FieldEditorSidebar
+          selectedSignerId={selectedSignerId}
+          setSelectedSignerId={setSelectedSignerId}
+          envelope={envelope}
+          editorMode={editorMode}
+          setEditorMode={setEditorMode}
+          setMaxUnlockedPage={setMaxUnlockedPage}
+          totalPages={totalPages}
+          currentPage={currentPage}
+          placementMode={placementMode}
+          setPlacementMode={setPlacementMode}
+          placementModeMutation={placementModeMutation}
+          addField={addField}
+          autoInitialIds={autoInitialIds}
+          pdfIsLocal={pdfIsLocal}
+          autoInitialsMutation={autoInitialsMutation}
+          removeAutoInitialsMutation={removeAutoInitialsMutation}
+          currentPageFields={currentPageFields}
+          selectedFieldIndex={selectedFieldIndex}
+          sidebarFieldRefs={sidebarFieldRefs}
+          onSidebarFieldClick={onSidebarFieldClick}
+          signerName={signerName}
+          removeField={removeField}
+          fields={fields}
+          setFields={setFields}
+          expandedSigners={expandedSigners}
+          toggleSignerExpanded={toggleSignerExpanded}
+        />
 
         {/* Page rail */}
-        <div
-          className="w-24 border-r bg-muted/20 overflow-y-auto flex-shrink-0 py-3 px-2 flex flex-col gap-2"
-          data-testid="page-rail"
-        >
-          {Array.from({ length: totalPages }, (_, i) => {
-            const pageNum = i + 1;
-            const summary = pageSummary(pageNum);
-            const locked = isPageLocked(pageNum);
-            const isActive = pageNum === currentPage;
-            const isLastPageWithLockedSig =
-              pageNum === totalPages && placementMode === "fixed_bottom_centre";
-            return (
-              <button
-                key={pageNum}
-                type="button"
-                onClick={() => goToRailPage(pageNum)}
-                style={{ aspectRatio: aspectFor(pageNum) }}
-                className={`relative w-full rounded border-2 transition-all overflow-hidden ${
-                  isActive
-                    ? "border-primary shadow"
-                    : locked
-                      ? "border-dashed border-muted-foreground/30 opacity-60"
-                      : "border-muted-foreground/20 hover:border-primary/50"
-                } bg-white dark:bg-gray-900`}
-                data-testid={`button-page-rail-${pageNum}`}
-              >
-                {envelope.originalPdfUrl ? (
-                  <iframe
-                    src={`${envelope.originalPdfUrl}#page=${pageNum}&toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-                    className="absolute inset-0 w-full h-full border-0 pointer-events-none"
-                    title={`Thumbnail page ${pageNum}`}
-                    data-testid={`rail-thumbnail-${pageNum}`}
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground/60">
-                    No PDF
-                  </div>
-                )}
-                <div className="absolute inset-0 bg-background/40 dark:bg-background/30 pointer-events-none" />
-                <span className="absolute bottom-1 left-1 text-[10px] font-semibold bg-background/90 px-1 rounded">
-                  P{pageNum}
-                </span>
-                <div className="absolute bottom-1 right-1 flex gap-0.5">
-                  {(["signature", "initial", "date"] as FieldType[]).map((t) =>
-                    summary.counts[t] > 0 ? (
-                      <span key={t} className={`h-1.5 w-1.5 rounded-full ${FIELD_DOT_COLORS[t]} ring-1 ring-background`} />
-                    ) : null
-                  )}
-                </div>
-                {isLastPageWithLockedSig && (
-                  <span
-                    className="absolute left-1/4 right-1/4 bottom-4 h-2 rounded-sm bg-green-500/40 border border-green-600/60 pointer-events-none"
-                    data-testid={`rail-locked-sig-ghost-${pageNum}`}
-                    title="Signature will be stamped here"
-                  />
-                )}
-                {summary.completeForSelected && (
-                  <Check className="h-3.5 w-3.5 text-green-600 absolute top-1 right-1 bg-background rounded-full" data-testid={`rail-complete-${pageNum}`} />
-                )}
-                {locked && (
-                  <Lock className="h-3 w-3 text-muted-foreground/70 absolute top-1 left-1 bg-background/90 rounded" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <FieldEditorPageRail
+          totalPages={totalPages}
+          pageSummary={pageSummary}
+          isPageLocked={isPageLocked}
+          currentPage={currentPage}
+          placementMode={placementMode}
+          goToRailPage={goToRailPage}
+          aspectFor={aspectFor}
+          envelope={envelope}
+        />
 
         {/* Canvas */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex items-center justify-between gap-3 px-4 py-2 border-b bg-background flex-shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => goToRailPage(Math.max(1, currentPage - 1))}
-              disabled={currentPage <= 1}
-              data-testid="button-prev-page"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="text-sm text-muted-foreground" data-testid="text-page-indicator">
-              Page {currentPage} of {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => goToRailPage(Math.min(totalPages, currentPage + 1))}
-              disabled={currentPage >= totalPages}
-              data-testid="button-next-page"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <div
-            ref={canvasScrollRef}
-            className="flex-1 overflow-auto p-4 bg-muted/20"
-            onClick={handleCanvasBgClick}
-            onScroll={handleCanvasScroll}
-            data-testid="canvas-scroll"
-          >
-            <div className="mx-auto flex flex-col gap-6" style={{ maxWidth: "800px" }}>
-              {visiblePages.map((pageNum) => {
-                const onPage = fieldsOnPage(pageNum);
-                const isActive = pageNum === currentPage;
-                const locked = isPageLocked(pageNum);
-                const isFrontier =
-                  editorMode === "guided" && pageNum === maxUnlockedPage && maxUnlockedPage < totalPages;
-                return (
-                  <div
-                    key={pageNum}
-                    ref={(el) => {
-                      if (el) {
-                        pageRefs.current.set(pageNum, el);
-                        (el as HTMLDivElement).dataset.page = String(pageNum);
-                      } else {
-                        pageRefs.current.delete(pageNum);
-                      }
-                    }}
-                    data-testid={`page-frame-${pageNum}`}
-                    data-locked={locked ? "true" : "false"}
-                    className="space-y-1"
-                  >
-                    <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-                      <span className="font-medium flex items-center gap-1.5" data-testid={`label-page-frame-${pageNum}`}>
-                        Page {pageNum}
-                        {locked && (
-                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                            <Lock className="h-3 w-3" /> locked
-                          </span>
-                        )}
-                      </span>
-                      {pageSummary(pageNum).total > 0 && (
-                        <span>{pageSummary(pageNum).total} field{pageSummary(pageNum).total === 1 ? "" : "s"}</span>
-                      )}
-                    </div>
-                    <div
-                      className={`relative bg-white dark:bg-gray-900 rounded-lg shadow-sm border-2 transition-colors ${
-                        isActive ? "border-primary" : "border-transparent"
-                      } ${locked ? "opacity-60" : ""}`}
-                      style={{ aspectRatio: aspectFor(pageNum) }}
-                    >
-                      {envelope.originalPdfUrl ? (
-                        <iframe
-                          src={`${envelope.originalPdfUrl}#page=${pageNum}&toolbar=0&navpanes=0&scrollbar=0`}
-                          className="w-full h-full border-0 rounded-lg pointer-events-none"
-                          title={`Document page ${pageNum}`}
-                          data-testid={`pdf-preview-${pageNum}`}
-                        />
-                      ) : (
-                        <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-                          No PDF uploaded
-                        </div>
-                      )}
-
-                      <div
-                        ref={(el) => {
-                          if (el) overlayRefs.current.set(pageNum, el);
-                          else overlayRefs.current.delete(pageNum);
-                        }}
-                        className="absolute inset-0 rounded-lg"
-                        style={{
-                          cursor: locked
-                            ? "not-allowed"
-                            : draggingField !== null
-                              ? "grabbing"
-                              : "default",
-                          pointerEvents: locked ? "none" : "auto",
-                        }}
-                        onMouseMove={(e) => handleMouseMove(e, pageNum)}
-                        onMouseUp={handleMouseUp}
-                        onMouseLeave={handleMouseUp}
-                        onClick={(e) => {
-                          if (e.target === e.currentTarget) setSelectedFieldIndex(null);
-                        }}
-                        data-testid={`field-overlay-${pageNum}`}
-                      >
-                        {placementMode === "fixed_bottom_centre" && pageNum === totalPages && (
-                          <div
-                            className="absolute border-2 border-dashed border-red-500 bg-red-50/40 dark:bg-red-950/20 rounded flex items-center justify-center text-[10px] font-medium text-red-700 dark:text-red-300 pointer-events-none"
-                            style={{
-                              left: "37.5%",
-                              width: "25%",
-                              bottom: "3%",
-                              height: "10%",
-                            }}
-                            data-testid="preview-locked-signature"
-                          >
-                            <Lock className="h-3 w-3 mr-1" /> Locked signature
-                          </div>
-                        )}
-                        {onPage.map((f) => {
-                          const Icon = FIELD_ICONS[f.type];
-                          const isSelected = selectedFieldIndex === f.index;
-                          return (
-                            <div
-                              key={f.index}
-                              className={`absolute border-2 rounded flex items-center justify-center gap-1 text-[10px] font-medium select-none ${FIELD_COLORS[f.type]} ${
-                                draggingField === f.index
-                                  ? "opacity-80 shadow-lg ring-2 ring-primary"
-                                  : isSelected
-                                    ? "ring-2 ring-primary ring-offset-1 shadow-md"
-                                    : "hover:shadow-md"
-                              }`}
-                              style={{
-                                left: `${f.xPos * 100}%`,
-                                top: `${f.yPos * 100}%`,
-                                width: `${f.width * 100}%`,
-                                height: `${f.height * 100}%`,
-                                cursor: draggingField === f.index ? "grabbing" : "grab",
-                              }}
-                              onMouseDown={(e) => handleMouseDown(e, f.index)}
-                              data-testid={
-                                isSelected
-                                  ? `field-overlay-selected-${f.index}`
-                                  : `field-${f.type}-${f.index}`
-                              }
-                              data-field-type={f.type}
-                              data-field-index={f.index}
-                            >
-                              <GripVertical className="h-3 w-3 opacity-40" />
-                              <Icon className="h-3 w-3" />
-                              <span className="truncate max-w-[160px]">
-                                {f.type === "text" ? (f.value || "Fixed text") : signerName(f.signerId)}
-                              </span>
-                              {isSelected && !locked &&
-                                RESIZE_HANDLES.map((rh) => (
-                                  <div
-                                    key={rh.handle}
-                                    className="absolute h-2.5 w-2.5 rounded-sm border border-primary bg-background shadow"
-                                    style={{ ...rh.style, cursor: rh.cursor }}
-                                    onMouseDown={(ev) => handleResizeMouseDown(ev, f.index, rh.handle)}
-                                    data-testid={`resize-handle-${rh.handle}-${f.index}`}
-                                  />
-                                ))}
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {locked && (
-                        <div
-                          className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                          data-testid={`page-lock-veil-${pageNum}`}
-                        >
-                          <div className="bg-background/90 border rounded-md px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 shadow">
-                            <Lock className="h-3 w-3" />
-                            Confirm earlier pages to unlock
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {isFrontier && (
-                      <div
-                        className="mt-3 rounded-lg border-2 border-dashed border-primary/40 bg-primary/5 p-4 text-center space-y-2"
-                        data-testid="guided-next-prompt"
-                      >
-                        <p className="text-sm font-semibold">
-                          Page {maxUnlockedPage} is your current working page.
-                        </p>
-                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                          Confirm it complete to unlock page {maxUnlockedPage + 1} for editing.
-                        </p>
-                        <Button
-                          onClick={() => setConfirmPageOpen(maxUnlockedPage)}
-                          data-testid="button-confirm-page-complete"
-                        >
-                          <CheckCircle2 className="h-4 w-4 mr-2" />
-                          Page {maxUnlockedPage} complete — continue to page {maxUnlockedPage + 1}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              {editorMode === "guided" && maxUnlockedPage >= totalPages && (
-                <div
-                  className="rounded-lg border-2 border-dashed border-green-500/40 bg-green-50/40 dark:bg-green-950/20 p-4 text-center"
-                  data-testid="guided-all-unlocked"
-                >
-                  <p className="text-sm font-medium text-green-700 dark:text-green-400">
-                    All pages unlocked. Review the per-signer checklist on the left, then save.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <FieldEditorCanvas
+          goToRailPage={goToRailPage}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          canvasScrollRef={canvasScrollRef}
+          handleCanvasBgClick={handleCanvasBgClick}
+          handleCanvasScroll={handleCanvasScroll}
+          visiblePages={visiblePages}
+          fieldsOnPage={fieldsOnPage}
+          isPageLocked={isPageLocked}
+          editorMode={editorMode}
+          maxUnlockedPage={maxUnlockedPage}
+          pageRefs={pageRefs}
+          pageSummary={pageSummary}
+          aspectFor={aspectFor}
+          envelope={envelope}
+          overlayRefs={overlayRefs}
+          draggingField={draggingField}
+          handleMouseMove={handleMouseMove}
+          handleMouseUp={handleMouseUp}
+          setSelectedFieldIndex={setSelectedFieldIndex}
+          placementMode={placementMode}
+          selectedFieldIndex={selectedFieldIndex}
+          handleMouseDown={handleMouseDown}
+          signerName={signerName}
+          handleResizeMouseDown={handleResizeMouseDown}
+          setConfirmPageOpen={setConfirmPageOpen}
+        />
       </div>
 
       {/* Confirm page complete dialog */}
-      <Dialog open={confirmPageOpen !== null} onOpenChange={(open) => !open && setConfirmPageOpen(null)}>
-        <DialogContent data-testid="dialog-confirm-page-complete">
-          <DialogHeader>
-            <DialogTitle>
-              Page {confirmPageOpen} complete?
-            </DialogTitle>
-            <DialogDescription>
-              Once you continue, page {(confirmPageOpen ?? 0) + 1} unlocks for editing. You can
-              still come back to page {confirmPageOpen} from the page rail at any time.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setConfirmPageOpen(null)}
-              data-testid="button-cancel-page-complete"
-            >
-              Stay on this page
-            </Button>
-            <Button onClick={confirmCurrentPageComplete} data-testid="button-confirm-page-complete-go">
-              <CheckCircle2 className="h-4 w-4 mr-2" />
-              Yes, continue
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Save warning dialog (missing signatures and/or missing initials) */}
-      <Dialog open={savePromptOpen !== null} onOpenChange={(open) => !open && setSavePromptOpen(null)}>
-        <DialogContent data-testid="dialog-save-warning">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
-              Some fields are missing
-            </DialogTitle>
-            <DialogDescription>
-              You can still save, but the following gaps may make it harder for signers to
-              complete the document:
-            </DialogDescription>
-          </DialogHeader>
-          {savePromptOpen?.missingSignature.length ? (
-            <div className="text-sm space-y-1" data-testid="save-warning-section-signature">
-              <p className="font-medium">
-                Signers with no signature field
-                <span className="text-xs text-muted-foreground ml-1">(admin-placed mode)</span>
-              </p>
-              <ul className="list-disc list-inside text-sm space-y-1">
-                {savePromptOpen.missingSignature.map((name) => (
-                  <li key={name} data-testid={`save-warning-missing-${name}`}>{name}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {savePromptOpen?.pagesMissingInitial.length ? (
-            <div className="text-sm space-y-1" data-testid="save-warning-section-initial">
-              <p className="font-medium">Pages with no initial</p>
-              <ul className="list-disc list-inside text-sm space-y-1">
-                {savePromptOpen.pagesMissingInitial.map(({ signer, pages }) => (
-                  <li key={signer} data-testid={`save-warning-noinitial-${signer}`}>
-                    {signer}: page{pages.length > 1 ? "s" : ""} {pages.join(", ")}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <p className="text-xs text-muted-foreground">
-            Add the missing fields and try again, or save anyway.
-          </p>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setSavePromptOpen(null)}
-              data-testid="button-cancel-save"
-            >
-              Cancel — keep editing
-            </Button>
-            <Button
-              onClick={() => {
-                const intent = savePromptOpen?.intent ?? "save";
-                setSavePromptOpen(null);
-                if (intent === "send") {
-                  setSendMessage(envelope?.message ?? "");
-                  setSendDialogOpen(true);
-                } else {
-                  saveMutation.mutate();
-                }
-              }}
-              data-testid="button-save-anyway"
-            >
-              {savePromptOpen?.intent === "send" ? "Send anyway" : "Save anyway"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={sendDialogOpen}
-        onOpenChange={(open) => {
-          if (saveAndSendMutation.isPending) return;
-          setSendDialogOpen(open);
-          if (!open) setSendMessage("");
-        }}
-      >
-        <DialogContent
-          onPointerDownOutside={(e) => e.preventDefault()}
-          onInteractOutside={(e) => e.preventDefault()}
-          data-testid="dialog-send-envelope"
-        >
-          <DialogHeader>
-            <DialogTitle>Send for Signing</DialogTitle>
-            <DialogDescription>
-              Your field placements will be saved, then signing invitations will be emailed to all signers. Add an optional contextual message for the invitation email.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 py-2">
-            <Label htmlFor="field-editor-send-message">Optional message</Label>
-            <Textarea
-              id="field-editor-send-message"
-              placeholder="e.g. Please review and sign these plans by Friday."
-              value={sendMessage}
-              onChange={(e) => setSendMessage(e.target.value)}
-              maxLength={5000}
-              className="min-h-[120px]"
-              data-testid="input-send-message"
-            />
-            <p className="text-xs text-muted-foreground text-right">
-              {sendMessage.length.toLocaleString()} / 5,000
-            </p>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setSendDialogOpen(false);
-                setSendMessage("");
-              }}
-              disabled={saveAndSendMutation.isPending}
-              data-testid="button-cancel-send"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={() => saveAndSendMutation.mutate(sendMessage)}
-              disabled={saveAndSendMutation.isPending}
-              data-testid="button-confirm-send"
-            >
-              <SendHorizonal className="h-4 w-4 mr-2" />
-              {saveAndSendMutation.isPending ? "Sending..." : "Save & Send Invitations"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FieldEditorDialogs
+        confirmPageOpen={confirmPageOpen}
+        setConfirmPageOpen={setConfirmPageOpen}
+        confirmCurrentPageComplete={confirmCurrentPageComplete}
+        savePromptOpen={savePromptOpen}
+        setSavePromptOpen={setSavePromptOpen}
+        setSendMessage={setSendMessage}
+        envelope={envelope}
+        setSendDialogOpen={setSendDialogOpen}
+        saveMutation={saveMutation}
+        sendDialogOpen={sendDialogOpen}
+        saveAndSendMutation={saveAndSendMutation}
+        sendMessage={sendMessage}
+      />
     </div>
   );
 }
