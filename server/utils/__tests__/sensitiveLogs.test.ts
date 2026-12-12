@@ -10,7 +10,7 @@ const cases = [
   ["services/GoogleAuthService.ts", "Google sign-in rejected", "reason=domain_mismatch"],
   ["middleware/adminGuard.ts", "Unauthorized admin access attempt", "reason=domain_mismatch"],
   ["services/EnvelopeSendService.ts", "Failed to send email", "signer 42"],
-  ["routes.ts", "Failed to send reply", "signer 42"],
+  ["routes/envelopeAdmin.ts", "Failed to send reply", "signer 42"],
   ["services/NotificationService.ts", "Failed to send signed notification", "envelope 17"],
   ["routes/resend.ts", "Failed to resend email", "signer 42"],
 ] as const;

@@ -88,6 +88,20 @@
       "from": 1504,
       "to": null,
       "reason": "now within the 1500-line limit"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.lines",
+      "from": 1205,
+      "to": 799,
+      "reason": "lowered automatically after clean-up"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "mainFiles.server/routes.ts.routes",
+      "from": 25,
+      "to": 13,
+      "reason": "lowered automatically after clean-up"
     }
   ],
   "limits": {
@@ -99,8 +113,8 @@
         "mounts": 7
       },
       "server/routes.ts": {
-        "lines": 1205,
-        "routes": 25,
+        "lines": 799,
+        "routes": 13,
         "mounts": 6
       }
     },
