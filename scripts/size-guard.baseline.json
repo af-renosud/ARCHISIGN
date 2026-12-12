@@ -137,6 +137,13 @@
       "from": 1892,
       "to": null,
       "reason": "now within the 1500-line limit"
+    },
+    {
+      "date": "2026-12-12",
+      "key": "oversized.client/src/pages/envelope-detail.tsx",
+      "from": 1587,
+      "to": null,
+      "reason": "now within the 1500-line limit"
     }
   ],
   "limits": {
@@ -153,9 +160,7 @@
         "mounts": 6
       }
     },
-    "oversized": {
-      "client/src/pages/envelope-detail.tsx": 1587
-    },
+    "oversized": {},
     "totals": {
       "any": 109,
       "emptyCatch": 15,
