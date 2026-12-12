@@ -3,7 +3,11 @@
  *
  * Restores the latest ArchiSign JSON backup into a throwaway PostgreSQL
  * database, then checks that the restore is complete and faithful:
- *   1. row counts in the restored database match the backup file;
+ *   1. row counts in the restored database match the backup file, for every
+ *      table the backup holds (envelopes incl. soft-deleted, signers, field
+ *      placements, audit trail, communication logs, contacts, webhook ledger,
+ *      settings, rollback versions), and every restored envelope keeps exactly
+ *      the audit events the backup recorded for it;
  *   2. signed envelopes in the backup still match the live database
  *      (document hash and signed-file location are immutable once signed);
  *   3. for a sample of restored signed envelopes (newest first), the stored
@@ -15,6 +19,9 @@
  *
  * Usage:
  *   npx tsx scripts/backup-restore-drill.ts [--fresh | --file <backup.json>] [--sample <n>] [--keep]
+ *
+ * Older backups (format 1: envelopes, signers, settings, rollback versions
+ * only) still restore; the sections they lack are reported as WARN.
  *
  * Without options it uses the newest backup listed under Settings → Backups.
  * --fresh first takes a new backup of the current database (same code as the
@@ -31,11 +38,27 @@ import * as schema from "../shared/schema";
 
 type Row = Record<string, unknown>;
 interface BackupFile {
+  formatVersion?: number;
   exportedAt: string;
   envelopes: Array<Row & { id: number; signers?: Row[] }>;
   settings: Row[];
   rollbackVersions: Row[];
+  // Added in format 2; absent from older backups.
+  annotations?: Row[];
+  auditEvents?: Row[];
+  communicationLogs?: Row[];
+  contacts?: Row[];
+  webhookDeliveries?: Row[];
 }
+
+/** Sections added in backup format 2, in foreign-key-safe restore order. */
+const OPTIONAL_SECTIONS = [
+  { key: "annotations", table: schema.annotations, label: "field placements" },
+  { key: "auditEvents", table: schema.auditEvents, label: "audit trail" },
+  { key: "communicationLogs", table: schema.communicationLogs, label: "communication logs" },
+  { key: "contacts", table: schema.contacts, label: "contacts" },
+  { key: "webhookDeliveries", table: schema.webhookDeliveries, label: "webhook ledger" },
+] as const;
 type Status = "PASS" | "WARN" | "FAIL";
 
 const results: Array<{ status: Status; check: string; detail: string }> = [];
@@ -121,7 +144,16 @@ async function main() {
   const { name, data } = await loadBackup(args.file, args.fresh);
   const backupSigners = data.envelopes.flatMap((e) => e.signers ?? []);
   console.log(`  backup: ${name} (exported ${data.exportedAt})`);
-  console.log(`  contents: ${data.envelopes.length} envelopes, ${backupSigners.length} signers, ${data.settings.length} settings, ${data.rollbackVersions.length} rollback versions`);
+  const deletedCount = data.envelopes.filter((e) => e.deletedAt != null).length;
+  const sectionSummary = OPTIONAL_SECTIONS.map(({ key, label }) => `${data[key] ? data[key]!.length : "no"} ${label}`).join(", ");
+  console.log(`  format: ${data.formatVersion ?? 1}`);
+  console.log(`  contents: ${data.envelopes.length} envelopes (${deletedCount} soft-deleted), ${backupSigners.length} signers, ${sectionSummary}, ${data.settings.length} settings, ${data.rollbackVersions.length} rollback versions`);
+  const absentSections = OPTIONAL_SECTIONS.filter(({ key }) => !Array.isArray(data[key]));
+  if (absentSections.length > 0) {
+    record("WARN", "backup coverage", `older backup format without ${absentSections.map((x) => x.label).join(", ")}; those tables are not restored`);
+  } else {
+    record("PASS", "backup coverage", "backup includes field placements, audit trail, communication logs, contacts and webhook ledger");
+  }
 
   const ageDays = (Date.now() - Date.parse(data.exportedAt)) / 86_400_000;
   if (ageDays > 35) record("WARN", "backup age", `latest backup is ${Math.floor(ageDays)} days old; create a fresh one before the drill`);
@@ -159,7 +191,12 @@ async function main() {
     await restoreRows(drillPool, schema.signers, backupSigners);
     await restoreRows(drillPool, schema.settings, data.settings);
     await restoreRows(drillPool, schema.rollbackVersions, data.rollbackVersions);
-    for (const t of ["envelopes", "signers", "rollback_versions"]) {
+    for (const { key, table } of OPTIONAL_SECTIONS) {
+      const rows = data[key];
+      if (Array.isArray(rows)) await restoreRows(drillPool, table, rows);
+    }
+    const identityTables = ["envelopes", "signers", "rollback_versions", ...OPTIONAL_SECTIONS.filter(({ key }) => Array.isArray(data[key])).map(({ table }) => getTableName(table))];
+    for (const t of identityTables) {
       // Keep the restored database usable: new rows continue after the restored ids.
       await drillPool.query(`SELECT setval(pg_get_serial_sequence('${t}', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM ${t}), 1))`);
     }
@@ -171,9 +208,38 @@ async function main() {
       settings: data.settings.length,
       rollback_versions: data.rollbackVersions.length,
     };
+    for (const { key, table } of OPTIONAL_SECTIONS) {
+      const rows = data[key];
+      if (Array.isArray(rows)) expected[getTableName(table)] = rows.length;
+    }
     for (const [table, count] of Object.entries(expected)) {
       const { rows } = await drillPool.query(`SELECT COUNT(*)::int AS n FROM ${table}`);
       record(rows[0].n === count ? "PASS" : "FAIL", `row count ${table}`, `restored ${rows[0].n}, backup ${count}`);
+    }
+
+    // 3b. Every restored envelope keeps exactly the audit events the backup recorded for it.
+    if (Array.isArray(data.auditEvents)) {
+      const backupAudit = new Map<number, number>();
+      for (const ev of data.auditEvents) {
+        if (ev.envelopeId == null) continue;
+        const id = ev.envelopeId as number;
+        backupAudit.set(id, (backupAudit.get(id) ?? 0) + 1);
+      }
+      const { rows: restoredAudit } = await drillPool.query(
+        "SELECT e.id, COUNT(a.id)::int AS n FROM envelopes e LEFT JOIN audit_events a ON a.envelope_id = e.id GROUP BY e.id",
+      );
+      const differing: number[] = [];
+      let withoutEvents = 0;
+      for (const r of restoredAudit) {
+        if (r.n !== (backupAudit.get(r.id) ?? 0)) differing.push(r.id);
+        if (r.n === 0) withoutEvents++;
+      }
+      const orphaned = [...backupAudit.keys()].filter((id) => !ids.has(id));
+      if (differing.length > 0 || orphaned.length > 0) {
+        record("FAIL", "audit trail per envelope", `${differing.length} restored envelope(s) differ from the backup (${differing.slice(0, 10).join(", ")}), ${orphaned.length} envelope id(s) with audit events missing from the backup`);
+      } else {
+        record("PASS", "audit trail per envelope", `all ${restoredAudit.length} restored envelopes keep their audit events (${withoutEvents} had none in the backup)`);
+      }
     }
 
     // 4. Signed envelopes must agree with the live database (immutable once signed).
@@ -240,7 +306,7 @@ async function main() {
   const failed = results.filter((r) => r.status === "FAIL").length;
   const warned = results.filter((r) => r.status === "WARN").length;
   console.log(`\nRESULT: ${failed ? "FAIL" : "PASS"} (${results.length - failed - warned} pass, ${warned} warn, ${failed} fail)`);
-  console.log("Not covered by the JSON backup: field placements, audit trail, contacts, webhook ledger, sessions, users.");
+  console.log("Not covered by the JSON backup: login sessions, the contact bulk-import dedup ledger, wishlist items and the backups list itself.");
   process.exit(failed ? 1 : 0);
 }
 

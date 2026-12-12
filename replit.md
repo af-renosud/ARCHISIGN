@@ -76,9 +76,9 @@ If the user also asks, run `run pre-deployment audits` (below) afterwards. Never
 
 **Monthly backup-restore drill (first working day of each month):**
 1. In the development workspace run `npx tsx scripts/backup-restore-drill.ts --fresh` (takes a new backup and drills it), or without `--fresh` to drill the newest backup listed under Settings → Backups, or `--file <backup.json>` for a downloaded production backup.
-2. It restores the backup into a throwaway database on the same server, checks row counts, checks signed records against the live database, and verifies the embedded hash of a sample of stored signed PDFs (`--sample <n>`, default 5). The throwaway database is dropped unless `--keep`.
+2. It restores the backup into a throwaway database on the same server, checks row counts for every table in the backup, checks each restored envelope keeps its audit events, checks signed records against the live database, and verifies the embedded hash of a sample of stored signed PDFs (`--sample <n>`, default 5). The throwaway database is dropped unless `--keep`.
 3. RESULT must be PASS. Treat FAIL as an incident. WARN "no file in storage" in development is expected for browser-test envelopes (their files live in the test sandbox); in production it is a retention breach.
-4. The JSON backup does not contain field placements, the audit trail, contacts or the webhook ledger; the production database's own Replit backups cover those.
+4. The JSON backup (format 2) contains every envelope including soft-deleted ones, signers, field placements, the audit trail, communication logs, contacts, the webhook ledger, settings and rollback versions. Older format-1 backups (no field placements/audit trail/contacts/webhook ledger) still restore with a WARN. Login sessions, the contact bulk-import dedup ledger and wishlist items are not in it; the production database's own Replit backups cover those.
 
 **Release checklist (every publish):**
 1. Change note: what changed and why, in one or two sentences.

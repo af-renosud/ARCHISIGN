@@ -8,5 +8,7 @@ description: Non-obvious facts behind the monthly restore drill and admin alert 
 - Alerts email only in production (or the sandbox outbox); in dev/tests they are logged, because the workspace Gmail connector would send real mail.
 - Never call sendCompletionNotifications / sendFirmSigningNotification in tests without stubbing: their default sender is real Gmail.
 
+- Backup format 2 reads all tables in one repeatable-read transaction so annotations/audit events never outnumber their envelopes; keep new sections optional in the drill so format-1 files still restore.
+
 **Why:** found while building the drill and alerts (Dec 2026).
 **How to apply:** keep these in mind when changing backups, the drill, or anything that sends email from tests.
