@@ -1,3 +1,4 @@
+import { latestDispatch, uncertain } from "@shared/partnerDispatch";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, useLocation, useSearch } from "wouter";
 import { dashboardReturnUrl } from "@/lib/dashboard-navigation";
@@ -313,6 +314,12 @@ export default function EnvelopeDetail() {
           setDeleteDialogOpen={setDeleteDialogOpen}
         />
 
+        {envelope.status === "draft" && latestDispatch(envelope.auditEvents ?? []) === uncertain && (
+          <section role="alert" className="rounded-lg border border-amber-500 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+            <p className="font-medium">Invitation delivery is uncertain. Automatic retries are paused.</p>
+            <p>Check sent mail and the audit trail before sending manually to avoid a duplicate invitation.</p>
+          </section>
+        )}
         {envelope.status === "void" && (
           <section className="rounded-lg border bg-muted/40 p-4 text-sm" role="status">
             <p className="font-medium">Cancelled · Signing access revoked</p>

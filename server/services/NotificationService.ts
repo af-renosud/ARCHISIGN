@@ -167,7 +167,7 @@ export async function sendSigningInvitation(
   envelope: EnvelopeInfo,
   baseUrl: string,
   emailCfg: EmailSettings,
-): Promise<{ threadId?: string }> {
+): Promise<{ threadId?: string; messageId?: string }> {
   const signingUrl = buildSigningLink(baseUrl, signer.accessToken);
   const htmlBody = wrapEmail(
     buildInvitationBodyHtml(signer, envelope, signingUrl, emailCfg),
@@ -183,7 +183,7 @@ export async function sendSigningInvitation(
     htmlBody,
   );
 
-  return { threadId: result.threadId ?? undefined };
+  return { threadId: result.threadId ?? undefined, messageId: result.id ?? undefined };
 }
 
 export async function sendResendInvitation(

@@ -18,8 +18,8 @@ import {
   type AnchorMatch,
 } from "../services/PdfService";
 import { generateToken } from "../services/SecurityService";
-import { sendSigningInvitation, loadEmailSettings } from "../services/NotificationService";
-import { emitEvent } from "../services/EventDispatcher";
+import { partnerSendPending } from "@shared/partnerDispatch";
+import { dispatchPartnerInvitations } from "../services/PartnerInvitationService";
 import { ContactService } from "../services/ContactService";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { apiKeyAuth } from "../middleware/apiKeyAuth";
@@ -719,113 +719,35 @@ export function buildV1EnvelopesRouter(): Router {
       });
     }
 
-    const idempotentStates = new Set(["sent", "viewed", "queried"]);
-    const wasAlreadySent = idempotentStates.has(envelope.status);
-
-    if (wasAlreadySent) {
-      const refreshed = await storage.getEnvelope(envelopeId);
-      return res.status(200).json({
-        envelopeId,
-        status: refreshed?.status ?? envelope.status,
-        sentAt: envelope.updatedAt,
-      });
+    const unavailable = () => res.status(503).json({ message: "Invitation dispatch not confirmed. Check the envelope audit before retrying." });
+    if (partnerSendPending(envelope.auditEvents, envelope.status)) return unavailable();
+    if (["sent", "viewed", "queried"].includes(envelope.status)) {
+      return res.status(200).json({ envelopeId, status: envelope.status, sentAt: envelope.updatedAt });
     }
-
     const placementBlock = placementReviewBlock(envelope);
     if (placementBlock) {
       return res.status(409).json({ error: placementBlock.code, ...placementBlock, envelopeId });
     }
-
-    // Race-tight transition: only one caller transitions draft → sent.
-    // Concurrent callers fall through to the idempotent 200 branch with no
-    // duplicate emails or webhook emissions.
-    const sentAt = new Date();
-    const claimed = await storage.atomicClaimEnvelopeSend(envelopeId, sentAt);
-    if (!claimed) {
-      const refreshed = await storage.getEnvelope(envelopeId);
-      const refreshedStatus = refreshed?.status ?? "sent";
-      const refreshedPlacementBlock = refreshed ? placementReviewBlock(refreshed) : null;
-      if (refreshedPlacementBlock) {
-        return res.status(409).json({
-          error: refreshedPlacementBlock.code,
-          ...refreshedPlacementBlock,
-          envelopeId,
-        });
-      }
-      if (terminalStates.has(refreshedStatus)) {
-        return res.status(409).json({
-          error: "envelope_terminal",
-          envelopeId,
-          status: refreshedStatus,
-          message: `Envelope is in terminal state '${refreshedStatus}'; /send is non-idempotent past terminal`,
-        });
-      }
-      return res.status(200).json({
-        envelopeId,
-        status: refreshedStatus,
-        sentAt: refreshed?.updatedAt ?? sentAt,
-      });
-    }
-
-    // Draft signers may change until the claim commits (signer mutations lock
-    // the envelope row and re-check draft status). Deliver to the committed
-    // list rather than the snapshot read before the claim.
-    envelope.signers = await storage.getSignersByEnvelope(envelopeId);
-
-    const baseUrl = `${req.protocol}://${req.get("host")}`;
-    const emailCfg = await loadEmailSettings();
-
-    const emailResults: { signerId: number; success: boolean; threadId: string | null; error: string | null }[] = [];
-    for (const signer of envelope.signers) {
-      try {
-        const r = await sendSigningInvitation(
-          { email: signer.email, fullName: signer.fullName, accessToken: signer.accessToken },
-          { id: envelope.id, subject: envelope.subject, externalRef: envelope.externalRef, message: envelope.message, gmailThreadId: envelope.gmailThreadId },
-          baseUrl,
-          emailCfg,
-        );
-        emailResults.push({ signerId: signer.id, success: true, threadId: r.threadId ?? null, error: null });
-      } catch (err: any) {
-        emailResults.push({ signerId: signer.id, success: false, threadId: null, error: err?.message || String(err) });
-      }
-    }
-
-    // Status was already transitioned by atomicClaimEnvelopeSend above; we only
-    // record the audit event here (post-side-effects so emailResults are captured).
-    await storage.createAuditEvent({
-      envelopeId,
-      eventType: "Envelope sent via API",
-      actorEmail: null,
-      ipAddress: req.ip || null,
-      metadata: JSON.stringify({
-        tenant: req.apiKeyAuth!.tenant,
-        idempotencyKey: req.headers["idempotency-key"] || null,
-        emailResults,
-      }),
+    const result = await dispatchPartnerInvitations({
+      envelopeId, baseUrl: `${req.protocol}://${req.get("host")}`, tenant: req.apiKeyAuth!.tenant,
+      ipAddress: req.ip ?? null, idempotencyKey: req.get("idempotency-key") ?? null,
     });
-
-    if (envelope.webhookUrl) {
-      try {
-        await emitEvent({
-          webhookUrl: envelope.webhookUrl,
-          envelope: { id: envelope.id, externalRef: envelope.externalRef, origin: envelope.origin },
-          eventData: {
-            event: "envelope.sent",
-            signers: envelope.signers.map(s => ({ email: s.email, name: s.fullName })),
-          },
-          occurredAt: sentAt,
-          tenantKey: envelope.origin || undefined,
+    if (result === "unconfirmed") return unavailable();
+    const current = await storage.getEnvelope(envelopeId);
+    if (!current) return res.status(404).json({ error: "envelope_not_found" });
+    if (result === "not_claimed") {
+      if (terminalStates.has(current.status)) {
+        return res.status(409).json({
+          error: "envelope_terminal", envelopeId, status: current.status,
+          message: `Envelope is in terminal state '${current.status}'; /send is non-idempotent past terminal`,
         });
-      } catch (err: any) {
-        console.error(`[v1.send] envelope.sent emit failed for envelope ${envelopeId}: ${err?.message || err}`);
       }
+      const block = placementReviewBlock(current);
+      if (block) return res.status(409).json({ error: block.code, ...block, envelopeId });
+      if (current.status === "draft" || partnerSendPending(current.auditEvents, current.status)) return unavailable();
     }
-
-    const refreshed = await storage.getEnvelope(envelopeId);
-    res.status(200).json({
-      envelopeId,
-      status: refreshed?.status ?? "sent",
-      sentAt,
+    return res.status(200).json({
+      envelopeId, status: current.status, sentAt: result === "not_claimed" ? current.updatedAt : result,
     });
   }));
 

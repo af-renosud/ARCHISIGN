@@ -1,3 +1,4 @@
+import { signerEmailDeps } from "../../services/NotificationService";
 /**
  * Partner API contract suite (docs/INTER_APP_CONTRACT_v1.0.md).
  *
@@ -54,6 +55,7 @@ let oversizedFetch = false;
 // In-memory storage
 // ---------------------------------------------------------------------------
 
+const apiAudits: Array<{ id: number; envelopeId: number; eventType: string; metadata?: string }> = [];
 const envelopes = new Map<number, any>();
 const signers = new Map<number, any[]>();
 const contacts = new Map<number, any>();
@@ -75,10 +77,17 @@ function fakeStorage(): Record<string, (...args: any[]) => Promise<any>> {
       return row;
     },
     async createAnnotation(input: any) { return { id: 1, ...input }; },
-    async createAuditEvent(ev: any) { return ev; },
+    async createAuditEvent(ev: any) { apiAudits.push({ ...ev, id: apiAudits.length + 1 }); return ev; },
+    async getAuditEvents(id: number) { return apiAudits.filter(e => e.envelopeId === id); },
+    async atomicReleaseEnvelopeSend(id: number, at: Date) {
+      const env = envelopes.get(id);
+      if (!env || env.status !== "sent" || env.updatedAt !== at) return null;
+      env.status = "draft";
+      return env;
+    },
     async getEnvelope(id: number) {
       const env = envelopes.get(id);
-      return env ? { ...env, signers: signers.get(id) ?? [], communicationLogs: [], auditEvents: [] } : undefined;
+      return env ? { ...env, signers: signers.get(id) ?? [], communicationLogs: [], auditEvents: apiAudits.filter(e => e.envelopeId === id) } : undefined;
     },
     async getSignersByEnvelope(id: number) { return signers.get(id) ?? []; },
     async atomicClaimEnvelopeSend(id: number, at: Date) {
@@ -639,4 +648,66 @@ test("daily limit: request 5,001 in a day gets the §3.6.1 429 with limit \"dail
   } finally {
     Date.now = realNow;
   }
+});
+
+test("partner send: total rejection returns 503, remains draft, and a deliberate retry emits once", async t => {
+  const id = seedEnvelope({ origin: "archidoc" }, [{}]);
+  const path = `/api/v1/envelopes/${id}/send`;
+  t.mock.method(signerEmailDeps, "alert", () => {});
+  const send = t.mock.method(signerEmailDeps, "send", async () => {
+    throw Object.assign(new Error("private provider diagnostic"), { response: { status: 403 } });
+  });
+  const failed = await call("POST", path, { body: {}, key: ARCHIDOC_KEY });
+  assert.equal(failed.status, 503);
+  assert.equal(envelopes.get(id).status, "draft");
+  assert.equal(webhooks().length, 0);
+  const audit = apiAudits.filter(e => e.envelopeId === id);
+  assert.equal(audit.at(-1)?.eventType, "API invitation dispatch failed");
+  assert.doesNotMatch(JSON.stringify({ failed: failed.body, audit }), /private provider diagnostic/);
+  send.mock.restore();
+  const retry = await call("POST", path, { body: {}, key: ARCHIDOC_KEY });
+  assert.equal(retry.status, 200);
+  assert.equal(webhooks().length, 1);
+});
+
+test("partner send: an in-flight request and an unknown outcome never produce a false 200 or duplicate", async t => {
+  const id = seedEnvelope({}, [{}]);
+  const send = () => call("POST", `/api/v1/envelopes/${id}/send`, { body: {} });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  t.mock.method(signerEmailDeps, "alert", () => {});
+  const mail = t.mock.method(signerEmailDeps, "send", async () => {
+    entered.resolve();
+    await release.promise;
+    throw new Error("timeout");
+  });
+  const first = send();
+  await entered.promise;
+  try {
+    assert.equal((await send()).status, 503);
+  } finally { release.resolve(); }
+  assert.equal((await first).status, 503);
+  assert.equal((await send()).status, 503);
+  assert.equal(mail.mock.callCount(), 1);
+  assert.equal(webhooks().length, 0);
+  assert.equal(envelopes.get(id).status, "draft");
+});
+
+test("partner send: partial acceptance audits individual results and is not resent", async t => {
+  const id = seedEnvelope({}, [{}, {}]);
+  t.mock.method(signerEmailDeps, "alert", () => {});
+  let attempts = 0;
+  t.mock.method(signerEmailDeps, "send", async () => {
+    if (++attempts === 1) return { id: "first-message" };
+    throw new Error("timeout");
+  });
+  for (let i = 0; i < 2; i++) {
+    const r = await call("POST", `/api/v1/envelopes/${id}/send`, { body: {} });
+    assert.equal(r.status, 200);
+    schema.expectShape(schema.sendEnvelopeResponse, r.body, "partial send");
+  }
+  assert.equal(attempts, 2);
+  assert.equal(webhooks().length, 1);
+  const results = JSON.parse(apiAudits.filter(e => e.envelopeId === id).at(-1)!.metadata!).emailResults;
+  assert.deepEqual(results.map((r: { success: boolean }) => r.success), [true, false]);
 });

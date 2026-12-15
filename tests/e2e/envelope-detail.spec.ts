@@ -161,3 +161,18 @@ test("cancellation revokes an open signing session and keeps the audit record an
     await pool.end();
   }
 });
+
+test("an uncertain partner dispatch warns the administrator before a manual send", async ({ page }) => {
+  const pool = new Pool({ connectionString: DB_URL });
+  const draft = await seedDraftEnvelope(pool);
+  try {
+    await pool.query("INSERT INTO audit_events (envelope_id, event_type) VALUES ($1, $2)",
+      [draft.id, "API invitation delivery uncertain — check sent mail before retrying"]);
+    await page.goto(`/envelopes/${draft.id}`);
+    await expect(page.getByText("Invitation delivery is uncertain. Automatic retries are paused.")).toBeVisible();
+    await expect(page.getByTestId("badge-envelope-detail-status")).toHaveText("Draft");
+  } finally {
+    await pool.query("DELETE FROM envelopes WHERE id=$1", [draft.id]);
+    await pool.end();
+  }
+});

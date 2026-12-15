@@ -53,7 +53,7 @@ export interface IStorage {
   getCommunicationLogs(envelopeId: number): Promise<CommunicationLog[]>;
 
   createAuditEvent(data: InsertAuditEvent, executor?: DbExecutor): Promise<AuditEvent>;
-  getAuditEvents(envelopeId: number): Promise<AuditEvent[]>;
+  getAuditEvents(envelopeId: number, executor?: DbExecutor): Promise<AuditEvent[]>;
 
   getAllSettings(): Promise<Setting[]>;
   getSetting(key: string): Promise<Setting | undefined>;
@@ -110,13 +110,14 @@ export interface IStorage {
     envelopeId: number,
     now: Date,
     updates?: Pick<Envelope, "message">,
+    executor?: DbExecutor,
   ): Promise<Envelope | null>;
   /**
    * Restore a failed send claim only if nobody has modified the claimed row
    * since `claimedAt`. This keeps all-email-failed retries possible without
    * overwriting a newer concurrent transition.
    */
-  atomicReleaseEnvelopeSend(envelopeId: number, claimedAt: Date): Promise<Envelope | null>;
+  atomicReleaseEnvelopeSend(envelopeId: number, claimedAt: Date, executor?: DbExecutor): Promise<Envelope | null>;
   markEnvelopeExpiredAtomic(now: Date): Promise<Envelope[]>;
   markEnvelopeRetentionBreach(envelopeId: number, incidentRef: string, detectedAt: Date): Promise<Envelope | undefined>;
   getEnvelopesForIntegrityCheck(limit: number, offset: number): Promise<Envelope[]>;
@@ -309,8 +310,8 @@ export class DatabaseStorage implements IStorage {
     return event;
   }
 
-  async getAuditEvents(envelopeId: number): Promise<AuditEvent[]> {
-    return db.select().from(auditEvents).where(eq(auditEvents.envelopeId, envelopeId)).orderBy(desc(auditEvents.timestamp));
+  async getAuditEvents(envelopeId: number, executor: DbExecutor = db): Promise<AuditEvent[]> {
+    return executor.select().from(auditEvents).where(eq(auditEvents.envelopeId, envelopeId)).orderBy(desc(auditEvents.timestamp));
   }
 
   async getAllSettings(): Promise<Setting[]> {
@@ -505,8 +506,9 @@ export class DatabaseStorage implements IStorage {
     envelopeId: number,
     now: Date,
     updates?: Pick<Envelope, "message">,
+    executor: DbExecutor = db,
   ): Promise<Envelope | null> {
-    const [updated] = await db.update(envelopes)
+    const [updated] = await executor.update(envelopes)
       .set({ status: "sent", updatedAt: now, ...(updates ?? {}) })
       .where(and(
         eq(envelopes.id, envelopeId),
@@ -525,9 +527,9 @@ export class DatabaseStorage implements IStorage {
     return updated ?? null;
   }
 
-  async atomicReleaseEnvelopeSend(envelopeId: number, claimedAt: Date): Promise<Envelope | null> {
+  async atomicReleaseEnvelopeSend(envelopeId: number, claimedAt: Date, executor: DbExecutor = db): Promise<Envelope | null> {
     const now = new Date();
-    const [updated] = await db.update(envelopes)
+    const [updated] = await executor.update(envelopes)
       .set({ status: "draft", updatedAt: now })
       .where(and(
         eq(envelopes.id, envelopeId),
