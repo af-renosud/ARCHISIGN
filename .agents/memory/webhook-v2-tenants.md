@@ -4,7 +4,7 @@ description: Distinguish v2 activation from successful delivery to ArchiDoc.
 ---
 Do not treat a missing allowlist entry as the proven cause of ArchiDoc 401s.
 
-**Why:** Production startup confirmed v2 enabled for both partners on 2026-12-12, but the first subsequent ArchiDoc notification still returned 401 on 2026-12-15. ArchiDoc's rejection reason needs receiver-side evidence.
+**Why:** Production startup confirmed v2 enabled for both partners on 2026-12-12. On 2026-12-15 ArchiDoc reported an explicit HMAC mismatch despite both headers being present and the timestamp passing validation. Neither a key mismatch nor a raw-body difference was proven.
 
 **How to apply:**
 - Any new partner tenant must be added to this list, or the secret deleted, which gives v2 to every tenant by default.
