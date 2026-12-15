@@ -1,13 +1,13 @@
 ---
 name: Webhook v2 tenant allowlist
-description: Why ArchiDoc webhooks returned 401 for months, and how the v2 tenant setting must be kept.
+description: Distinguish v2 activation from successful delivery to ArchiDoc.
 ---
-The legacy allowlist secret ARCHISIGN_WEBHOOK_V2_TENANTS, when set, is the only source for v2 dual-emit. It listed only architrak, so ArchiDoc (which requires v2) rejected every delivery with 401 from August to 2026-12-12. On 2026-12-12 the user set it to `architrak,archidoc`.
+Do not treat a missing allowlist entry as the proven cause of ArchiDoc 401s.
 
-**Why:** a 401 is non-retryable, so each rejected delivery went straight to dead-letter, one alert per event.
+**Why:** Production startup confirmed v2 enabled for both partners on 2026-12-12, but the first subsequent ArchiDoc notification still returned 401 on 2026-12-15. ArchiDoc's rejection reason needs receiver-side evidence.
 
 **How to apply:**
 - Any new partner tenant must be added to this list, or the secret deleted, which gives v2 to every tenant by default.
-- After editing the secret, confirm the startup log line "active for tenants: …" lists every tenant. Validate the value without printing it: check its length and that it contains the tenant names.
+- Confirm activation via startup logs and acceptance separately via the delivery ledger. Never inspect secret values.
 - The user decided not to resend the old dead-lettered deliveries.
 - The secret is shared by development and production. Production only picks up a change after a republish.
