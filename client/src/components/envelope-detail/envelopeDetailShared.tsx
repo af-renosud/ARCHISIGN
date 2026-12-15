@@ -1,3 +1,4 @@
+import { Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Send, Copy, FileText, Eye, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -13,6 +14,7 @@ export const statusConfig: Record<string, { label: string; variant: "default" | 
   queried: { label: "Queried", variant: "destructive", icon: AlertTriangle, color: "text-destructive" },
   signed: { label: "Signed", variant: "default", icon: CheckCircle2, color: "text-green-600 dark:text-green-400" },
   declined: { label: "Declined", variant: "destructive", icon: AlertTriangle, color: "text-destructive" },
+  void: { label: "Cancelled", variant: "destructive", icon: Ban, color: "text-destructive" },
 };
 
 export type EnvelopeDetail = Envelope & {

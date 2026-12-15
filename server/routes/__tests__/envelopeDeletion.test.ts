@@ -38,8 +38,8 @@ async function makeEnvelope() {
   return env;
 }
 
-test("registers the same deletion routes in the same order", () => {
-  assert.deepEqual(listRoutes(ctx.app), ["POST /api/envelopes/:id/soft-delete", "POST /api/envelopes/:id/restore"]);
+test("registers distinct cancellation, deletion and restore routes", () => {
+  assert.deepEqual(listRoutes(ctx.app), ["POST /api/envelopes/:id/cancel", "POST /api/envelopes/:id/soft-delete", "POST /api/envelopes/:id/restore"]);
 });
 
 test("soft-delete requires a reason", async () => {

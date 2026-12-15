@@ -1,3 +1,4 @@
+import { CancelEnvelope } from "./CancelEnvelope";
 import type React from "react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
@@ -62,7 +63,7 @@ export function EnvelopeDetailHeader({
           <span>Created {format(new Date(envelope.createdAt), "MMM d, yyyy 'at' h:mm a")}</span>
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {envelope.status === "draft" && (
           <>
             <Button variant="outline" onClick={() => navigate(`/envelopes/${id}/fields`)} data-testid="button-place-fields">
@@ -102,6 +103,7 @@ export function EnvelopeDetailHeader({
             {resendMutation.isPending ? "Resending..." : "Resend Invitations"}
           </Button>
         )}
+        <CancelEnvelope key={envelope.id} envelope={envelope} />
         <Button
           variant="ghost"
           size="icon"

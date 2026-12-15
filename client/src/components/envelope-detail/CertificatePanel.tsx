@@ -134,7 +134,7 @@ export function CertificatePanel({ envelope }: CertificatePanelProps) {
         <Award className="h-10 w-10 text-muted-foreground/30 mb-3" />
         <p className="text-sm text-muted-foreground">No certificate available</p>
         <p className="text-xs text-muted-foreground/70 mt-1">
-          {envelope.signedPdfUrl
+          {envelope.status === "void" ? "This request was cancelled before completion." : envelope.signedPdfUrl
             ? "This envelope was signed before completion certificates were generated. The certificate can still be regenerated from the recorded audit trail."
             : "A completion certificate is generated once all signers have signed."}
         </p>

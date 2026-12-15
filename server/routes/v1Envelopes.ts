@@ -1,3 +1,4 @@
+import { envelopeAction } from "../middleware/envelopeActivity";
 import { Router } from "express";
 import crypto from "crypto";
 import { storage } from "../storage";
@@ -698,7 +699,7 @@ export function buildV1EnvelopesRouter(): Router {
    * original sentAt and no side-effects. On terminal {signed,declined,expired,
    * void}: 409.
    */
-  router.post("/envelopes/:envelopeId/send", rateLimit("send"), asyncHandler(async (req, res) => {
+  router.post("/envelopes/:envelopeId/send", rateLimit("send"), envelopeAction(async (req, res) => {
     const envelopeId = Number.parseInt(req.params.envelopeId, 10);
     if (!Number.isFinite(envelopeId)) {
       return res.status(400).json({ error: "invalid_request", message: "envelopeId must be an integer" });

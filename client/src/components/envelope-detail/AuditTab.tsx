@@ -27,6 +27,9 @@ export function AuditTab({
                   <div className="flex h-2 w-2 rounded-full bg-primary flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm">{event.eventType}</p>
+                    {event.eventType === "Envelope cancelled" && envelope.declineReason && (
+                      <p className="text-sm break-words text-muted-foreground">{envelope.declineReason}</p>
+                    )}
                     {event.actorEmail && <p className="text-xs text-muted-foreground">{event.actorEmail}</p>}
                   </div>
                   <span className="text-xs text-muted-foreground flex-shrink-0">

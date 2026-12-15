@@ -1,3 +1,4 @@
+import { envelopeAction } from "../middleware/envelopeActivity";
 import type { Request, Response, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -10,7 +11,6 @@ import {
   loadEmailSettings as defaultLoadEmailSettings,
   getGmailProfile as defaultGetGmailProfile,
 } from "../services/NotificationService";
-import { asyncHandler } from "../middleware/asyncHandler";
 
 // Dependencies the resend handler reaches for. Defaulted to the real
 // singletons/functions so production wiring stays a no-arg call, but each is
@@ -46,7 +46,7 @@ export function buildResendHandler(
   const claimHeartbeatIntervalMs =
     overrides.claimHeartbeatIntervalMs ?? RESEND_DELIVERY_HEARTBEAT_INTERVAL_MS;
 
-  return asyncHandler(async (req: Request<any>, res: Response) => {
+  return envelopeAction(async (req: Request<any>, res: Response) => {
     const id = parseInt(req.params.id);
     const envelope = await storage.getEnvelope(id);
     if (!envelope) return res.status(404).json({ message: "Envelope not found" });

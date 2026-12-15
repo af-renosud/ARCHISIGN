@@ -1,3 +1,4 @@
+import { CancelledInvitation, useInvitationAccess } from "@/components/cancelled-invitation";
 import { useState, useEffect, useRef } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -49,6 +50,7 @@ function ActionArrow() {
 export default function SignerDocument() {
   const { token } = useParams<{ token: string }>();
   const { toast } = useToast();
+  const { cancelled, request } = useInvitationAccess(token);
   const [currentPage, setCurrentPage] = useState(1);
   const [queryDialogOpen, setQueryDialogOpen] = useState(false);
   const [queryMessage, setQueryMessage] = useState("");
@@ -68,11 +70,14 @@ export default function SignerDocument() {
   const { data: docInfo, isLoading, isError, refetch } = useQuery<DocumentInfo>({
     queryKey: ["/api/sign", token, "document"],
     queryFn: async () => {
-      const res = await fetch(`/api/sign/${token}/document`, { credentials: "include" });
+      const res = await request(`/api/sign/${token}/document`, { credentials: "include" });
       if (!res.ok) throw new Error("Unable to load document. Please check your access and try again.");
       return res.json();
     },
-    enabled: !!token,
+    enabled: !!token && !cancelled,
+    refetchInterval: cancelled ? false : 15000,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
   });
 
   const totalPages = docInfo?.totalPages ?? 0;
@@ -118,7 +123,7 @@ export default function SignerDocument() {
 
   const initialMutation = useMutation({
     mutationFn: async (pageNumber: number) => {
-      const res = await fetch(`/api/sign/${token}/initial`, {
+      const res = await request(`/api/sign/${token}/initial`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pageNumber }),
@@ -142,7 +147,7 @@ export default function SignerDocument() {
 
   const queryMutation = useMutation({
     mutationFn: async (message: string) => {
-      const res = await fetch(`/api/sign/${token}/query`, {
+      const res = await request(`/api/sign/${token}/query`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
@@ -160,7 +165,7 @@ export default function SignerDocument() {
 
   const signMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/sign/${token}/sign`, {
+      const res = await request(`/api/sign/${token}/sign`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ acknowledgeFinalPage: true, combineFinalPageInitials: true }),
@@ -189,6 +194,7 @@ export default function SignerDocument() {
     else setStatusCheckedAt(new Date());
   };
 
+  if (cancelled) return <CancelledInvitation />;
   if (isLoading) {
     return <div className="min-h-[100dvh] bg-background p-4" role="status" aria-label="Loading document">
       <div className="max-w-5xl mx-auto space-y-4"><Skeleton className="h-16 w-full" /><Skeleton className="h-[65vh] w-full" /></div>

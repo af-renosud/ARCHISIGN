@@ -69,6 +69,7 @@ export function AppSidebar() {
               <StatusRow label="Viewed" status="viewed" count={envelopes?.filter(e => e.status === "viewed").length || 0} />
               <StatusRow label="Queried" status="queried" count={queriedCount} highlight />
               <StatusRow label="Signed" status="signed" count={envelopes?.filter(e => e.status === "signed").length || 0} />
+              <StatusRow label="Cancelled" status="void" count={envelopes?.filter(e => e.status === "void").length || 0} />
             </div>
           </SidebarGroupContent>
         </SidebarGroup>

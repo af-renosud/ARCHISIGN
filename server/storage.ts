@@ -1,3 +1,4 @@
+import { activeInvitation, claimReminder, findRecipient } from "./storage/recipientAccess";
 import {
   envelopes, signers, annotations, communicationLogs, auditEvents, settings,
   rollbackVersions, backups, webhookDeliveries, contacts, contactBulkDedup, wishlistItems,
@@ -177,7 +178,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateEnvelope(id: number, data: Partial<Envelope>, executor: DbExecutor = db): Promise<Envelope | undefined> {
-    const [updated] = await executor.update(envelopes).set({ ...data, updatedAt: new Date() }).where(eq(envelopes.id, id)).returning();
+    const [updated] = await executor.update(envelopes).set({ ...data, updatedAt: new Date() })
+      .where(and(eq(envelopes.id, id), sql`${envelopes.status} <> 'void'`)).returning();
     return updated;
   }
 
@@ -187,8 +189,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSignerByToken(token: string): Promise<Signer | undefined> {
-    const [signer] = await db.select().from(signers).where(eq(signers.accessToken, token));
-    return signer;
+    return findRecipient(token);
   }
 
   async getSignersByEnvelope(envelopeId: number, executor: DbExecutor = db): Promise<Signer[]> {
@@ -196,7 +197,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateSigner(id: number, data: Partial<Signer>, executor: DbExecutor = db): Promise<Signer | undefined> {
-    const [updated] = await executor.update(signers).set(data).where(eq(signers.id, id)).returning();
+    const [updated] = await executor.update(signers).set(data).where(and(eq(signers.id, id), activeInvitation)).returning();
     return updated;
   }
 
@@ -214,7 +215,7 @@ export class DatabaseStorage implements IStorage {
         resendDeliveryClaimedAt: null,
       })
       .where(and(
-        eq(signers.id, signerId),
+        eq(signers.id, signerId), activeInvitation,
         isNull(signers.signedAt),
         or(
           isNull(signers.resendDeliveryClaimId),
@@ -228,23 +229,7 @@ export class DatabaseStorage implements IStorage {
 
   async atomicClaimResendDelivery(signerId: number, claimId: string): Promise<Signer | undefined> {
     const staleBefore = new Date(Date.now() - RESEND_DELIVERY_CLAIM_TIMEOUT_MS);
-    const [updated] = await db
-      .update(signers)
-      .set({
-        resendDeliveryClaimId: claimId,
-        resendDeliveryClaimedAt: new Date(),
-      })
-      .where(and(
-        eq(signers.id, signerId),
-        isNull(signers.signedAt),
-        or(
-          isNull(signers.resendDeliveryClaimId),
-          isNull(signers.resendDeliveryClaimedAt),
-          lt(signers.resendDeliveryClaimedAt, staleBefore),
-        ),
-      ))
-      .returning();
-    return updated;
+    return claimReminder(signerId, claimId, staleBefore);
   }
 
   async releaseResendDeliveryClaim(signerId: number, claimId: string): Promise<void> {
@@ -281,7 +266,7 @@ export class DatabaseStorage implements IStorage {
         otpCode: sql`CASE WHEN ${signers.otpAttempts} + 1 >= ${maxAttempts} THEN NULL ELSE ${signers.otpCode} END`,
         otpExpiresAt: sql`CASE WHEN ${signers.otpAttempts} + 1 >= ${maxAttempts} THEN NULL ELSE ${signers.otpExpiresAt} END`,
       })
-      .where(eq(signers.id, signerId))
+      .where(and(eq(signers.id, signerId), activeInvitation))
       .returning();
     return updated;
   }
@@ -682,7 +667,7 @@ export class DatabaseStorage implements IStorage {
         otpIssuedAt: null,
         otpVerifiedAt: null,
       })
-      .where(eq(signers.id, signerId))
+      .where(and(eq(signers.id, signerId), activeInvitation))
       .returning();
     return updated;
   }

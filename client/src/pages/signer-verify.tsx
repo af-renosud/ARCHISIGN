@@ -1,3 +1,4 @@
+import { CancelledInvitation, useInvitationAccess } from "@/components/cancelled-invitation";
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -20,22 +21,26 @@ export default function SignerVerify() {
   const { token } = useParams<{ token: string }>();
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { cancelled, request } = useInvitationAccess(token);
   const [otpValue, setOtpValue] = useState("");
   const [otpSent, setOtpSent] = useState(false);
 
   const { data: signerInfo, isLoading } = useQuery<SignerInfo>({
     queryKey: ["/api/sign", token, "info"],
     queryFn: async () => {
-      const res = await fetch(`/api/sign/${token}/info`);
+      const res = await request(`/api/sign/${token}/info`);
       if (!res.ok) throw new Error("Invalid or expired link");
       return res.json();
     },
-    enabled: !!token,
+    enabled: !!token && !cancelled,
+    refetchInterval: cancelled ? false : 15000,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
   });
 
   const requestOtpMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/sign/${token}/request-otp`, { method: "POST" });
+      const res = await request(`/api/sign/${token}/request-otp`, { method: "POST" });
       if (!res.ok) throw new Error("Failed to send verification code");
       return res.json();
     },
@@ -50,7 +55,7 @@ export default function SignerVerify() {
 
   const verifyOtpMutation = useMutation({
     mutationFn: async (code: string) => {
-      const res = await fetch(`/api/sign/${token}/verify-otp`, {
+      const res = await request(`/api/sign/${token}/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
@@ -69,6 +74,7 @@ export default function SignerVerify() {
     },
   });
 
+  if (cancelled) return <CancelledInvitation />;
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-4">

@@ -1,3 +1,4 @@
+import { Ban } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loadDashboardScroll, saveDashboardScroll } from "@/lib/dashboard-navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -30,9 +31,10 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   queried: { label: "Queried", variant: "destructive", icon: AlertTriangle },
   signed: { label: "Signed", variant: "default", icon: CheckCircle2 },
   declined: { label: "Declined", variant: "destructive", icon: AlertTriangle },
+  void: { label: "Cancelled", variant: "destructive", icon: Ban },
 };
 
-const ALL_STATUSES = ["draft", "sent", "viewed", "queried", "signed", "declined"] as const;
+const ALL_STATUSES = ["draft", "sent", "viewed", "queried", "signed", "declined", "void"] as const;
 type StatusKey = (typeof ALL_STATUSES)[number];
 const DEFAULT_STATUSES: StatusKey[] = ["draft", "sent", "viewed", "queried", "declined"];
 const STATUS_FILTER_STORAGE_KEY = "archisign:dashboard:statusFilter";

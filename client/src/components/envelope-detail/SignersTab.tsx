@@ -140,6 +140,8 @@ export function SignersTab({
                       <CheckCircle2 className="h-3 w-3 mr-1" />
                       Signed {format(new Date(signer.signedAt), "MMM d")}
                     </Badge>
+                  ) : envelope.status === "void" ? (
+                    <Badge variant="secondary">Cancelled</Badge>
                   ) : signer.otpVerified ? (
                     <Badge variant="outline">
                       <Eye className="h-3 w-3 mr-1" />
@@ -156,6 +158,7 @@ export function SignersTab({
                       Pending
                     </Badge>
                   )}
+                  {envelope.status !== "void" && <>
                   <Button
                     size="sm"
                     variant="outline"
@@ -177,6 +180,7 @@ export function SignersTab({
                       <><KeyRound className="h-3 w-3 mr-1.5" />Reveal credentials</>
                     )}
                   </Button>
+                  </>}
                   {isDraftEnvelope && (
                     <Button
                       size="sm"
@@ -194,7 +198,7 @@ export function SignersTab({
                 </div>
               </div>
 
-              {revealedCreds[signer.id] && (
+              {envelope.status !== "void" && revealedCreds[signer.id] && (
                 <div className="mt-4 pt-4 border-t space-y-3">
                   <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">
                     <Shield className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />

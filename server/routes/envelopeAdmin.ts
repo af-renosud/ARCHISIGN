@@ -1,3 +1,4 @@
+import { envelopeAction } from "../middleware/envelopeActivity";
 import type { Express } from "express";
 import { storage } from "../storage";
 import { db } from "../db";
@@ -275,7 +276,7 @@ export function registerEnvelopeAdminRoutes(app: Express): void {
 
   registerFieldPlacementRoutes(app);
 
-  app.post("/api/envelopes/:id/send", asyncHandler(async (req, res) => {
+  app.post("/api/envelopes/:id/send", envelopeAction(async (req, res) => {
     const sendParsed = sendEnvelopeRequestSchema.safeParse(req.body ?? {});
     if (!sendParsed.success) {
       return res.status(400).json({
@@ -302,7 +303,7 @@ export function registerEnvelopeAdminRoutes(app: Express): void {
 
   app.post("/api/envelopes/:id/resend", buildResendHandler());
 
-  app.post("/api/envelopes/:id/reply", asyncHandler(async (req, res) => {
+  app.post("/api/envelopes/:id/reply", envelopeAction(async (req, res) => {
     const id = parseInt(req.params.id);
     const { message } = req.body;
     if (!message) return res.status(400).json({ message: "Message is required" });
@@ -323,6 +324,7 @@ export function registerEnvelopeAdminRoutes(app: Express): void {
           });
     }
 
+    if (!["sent", "viewed", "queried"].includes(envelope.status)) return res.status(409).json({ message: "This envelope is closed." });
     const firmEmail = await getGmailProfile();
 
     const baseUrl = `${req.protocol}://${req.get("host")}`;

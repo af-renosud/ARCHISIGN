@@ -120,3 +120,44 @@ test.describe("Envelope detail page", () => {
     expect(body.signers.map((s) => s.id).sort()).toEqual(envelope.signers.map((s) => s.id).sort());
   });
 });
+
+test("cancellation revokes an open signing session and keeps the audit record and dashboard status", async ({ page, context }) => {
+  const pool = new Pool({ connectionString: DB_URL });
+  const env = await seedDraftEnvelope(pool);
+  const recipient = await context.newPage();
+  try {
+    await pool.query("UPDATE envelopes SET status='viewed', origin=null, webhook_url=null WHERE id=$1", [env.id]);
+    const row = await pool.query("UPDATE signers SET otp_verified=true WHERE envelope_id=$1 RETURNING access_token", [env.id]);
+    const link = `/sign/${row.rows[0].access_token}`;
+    await recipient.goto(`${link}/document`);
+    await expect(recipient.getByTestId("text-doc-subject")).toHaveText(env.subject);
+    await page.goto(`/envelopes/${env.id}`);
+    const action = page.getByTestId("button-cancel-envelope");
+    await action.click();
+    const confirm = page.getByRole("button", { name: "Confirm cancellation" });
+    await expect(confirm).toBeDisabled();
+    await page.getByRole("button", { name: "Keep active" }).click();
+    await expect(page.getByTestId("button-resend-envelope")).toBeVisible();
+    await action.click();
+    await page.getByLabel("Reason for cancellation (required)").fill("Plans superseded");
+    await confirm.click();
+    await expect(page.getByTestId("badge-envelope-detail-status")).toHaveText("Cancelled");
+    await expect(page.getByTestId("button-resend-envelope")).toHaveCount(0);
+    await expect(action).toHaveCount(0);
+    await page.getByTestId("tab-signers").click();
+    await expect(page.getByText("Copy Link")).toHaveCount(0);
+    await page.getByTestId("tab-audit").click();
+    await expect(page.getByRole("tabpanel")).toContainText("Plans superseded");
+    await page.getByTestId("button-status-void").click();
+    await expect(page.getByTestId(`badge-envelope-status-${env.id}`)).toContainText("Cancelled");
+    await recipient.bringToFront();
+    await expect(recipient.getByText("Signing request cancelled")).toBeVisible({ timeout: 20000 });
+    await expect(recipient.getByTestId("text-doc-subject")).toHaveCount(0);
+    await recipient.goto(link);
+    await expect(recipient.getByText("Signing request cancelled")).toBeVisible();
+  } finally {
+    await recipient.close();
+    await pool.query("DELETE FROM envelopes WHERE id=$1", [env.id]);
+    await pool.end();
+  }
+});

@@ -1,3 +1,4 @@
+import { signerAction } from "../middleware/envelopeActivity";
 import type { Express } from "express";
 import { storage } from "../storage";
 import { db } from "../db";
@@ -21,7 +22,7 @@ import { buildCertificateContext } from "../services/CertificateContextService";
  * middleware are unchanged (check with scripts/route-table.ts).
  */
 export function registerSigningRoutes(app: Express): void {
-  app.post("/api/sign/:token/initial", asyncHandler(async (req, res) => {
+  app.post("/api/sign/:token/initial", signerAction(async (req, res) => {
     const signer = await storage.getSignerByToken(req.params.token);
     if (!signer) return res.status(404).json({ message: "Invalid link" });
     if (!signer.otpVerified) return res.status(403).json({ message: "Not verified" });
@@ -85,7 +86,7 @@ export function registerSigningRoutes(app: Express): void {
     res.json({ success: true, initialed: initialedPages });
   }));
 
-  app.post("/api/sign/:token/query", asyncHandler(async (req, res) => {
+  app.post("/api/sign/:token/query", signerAction(async (req, res) => {
     const signer = await storage.getSignerByToken(req.params.token);
     if (!signer) return res.status(404).json({ message: "Invalid link" });
     if (!signer.otpVerified) return res.status(403).json({ message: "Not verified" });
@@ -96,6 +97,7 @@ export function registerSigningRoutes(app: Express): void {
     const envelope = await storage.getEnvelope(signer.envelopeId);
     if (!envelope) return res.status(404).json({ message: "Envelope not found" });
 
+    if (!["sent", "viewed", "queried"].includes(envelope.status)) return res.status(409).json({ message: "This envelope is closed." });
     await storage.createCommunicationLog({
       envelopeId: envelope.id,
       senderEmail: signer.email,
@@ -148,7 +150,7 @@ export function registerSigningRoutes(app: Express): void {
     res.json({ success: true });
   }));
 
-  app.post("/api/sign/:token/sign", asyncHandler(async (req, res) => {
+  app.post("/api/sign/:token/sign", signerAction(async (req, res) => {
     const signer = await storage.getSignerByToken(req.params.token);
     if (!signer) return res.status(404).json({ message: "Invalid link" });
     if (!signer.otpVerified) return res.status(403).json({ message: "Not verified" });

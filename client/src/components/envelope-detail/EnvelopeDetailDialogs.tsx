@@ -133,7 +133,7 @@ export function EnvelopeDetailDialogs({
           <DialogHeader>
             <DialogTitle>Delete Envelope</DialogTitle>
             <DialogDescription>
-              This will move the envelope to deleted items. Please provide a reason for this deletion — it will be recorded in the audit trail.
+              This moves the envelope to deleted items. Deletion does not revoke active signing links. To stop signing, cancel the envelope first. Please provide a reason for this deletion — it will be recorded in the audit trail.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">

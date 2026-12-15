@@ -1,3 +1,4 @@
+import { buildCancelHandler } from "./cancelEnvelope";
 import type { Express } from "express";
 import { storage } from "../storage";
 import { asyncHandler } from "../middleware/asyncHandler";
@@ -10,6 +11,7 @@ import { validateId } from "../middleware/validators";
  * order and protection are unchanged (check with scripts/route-table.ts).
  */
 export function registerEnvelopeDeletionRoutes(app: Express): void {
+  app.post("/api/envelopes/:id/cancel", validateId, buildCancelHandler());
   app.post("/api/envelopes/:id/soft-delete", validateId, asyncHandler(async (req, res) => {
     const id = (req as any).validatedId;
     const { reason } = req.body || {};

@@ -1,3 +1,4 @@
+import { signerAction } from "../middleware/envelopeActivity";
 import type { Express } from "express";
 import { storage } from "../storage";
 import { downloadFile, streamFileToResponse } from "../fileStorage";
@@ -32,7 +33,7 @@ export function registerSignerAccessRoutes(app: Express): void {
     });
   }));
 
-  app.post("/api/sign/:token/request-otp", asyncHandler(async (req, res) => {
+  app.post("/api/sign/:token/request-otp", signerAction(async (req, res) => {
     const signer = await storage.getSignerByToken(req.params.token);
     if (!signer) return res.status(404).json({ message: "Invalid link" });
 
@@ -80,7 +81,7 @@ export function registerSignerAccessRoutes(app: Express): void {
     res.json({ success: true });
   }));
 
-  app.post("/api/sign/:token/verify-otp", asyncHandler(async (req, res) => {
+  app.post("/api/sign/:token/verify-otp", signerAction(async (req, res) => {
     const signer = await storage.getSignerByToken(req.params.token);
     if (!signer) return res.status(404).json({ message: "Invalid link" });
 

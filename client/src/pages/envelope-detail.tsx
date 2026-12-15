@@ -313,6 +313,12 @@ export default function EnvelopeDetail() {
           setDeleteDialogOpen={setDeleteDialogOpen}
         />
 
+        {envelope.status === "void" && (
+          <section className="rounded-lg border bg-muted/40 p-4 text-sm" role="status">
+            <p className="font-medium">Cancelled · Signing access revoked</p>
+            <p className="mt-1 break-words text-muted-foreground">{envelope.declineReason}</p>
+          </section>
+        )}
         <EnvelopeDetailBanners
           isArchidocPlacement={isArchidocPlacement}
           placementNeedsReview={placementNeedsReview}
