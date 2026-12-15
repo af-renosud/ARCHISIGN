@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "P1byzp_Pcf0GtPG6ytTS4"
+uri = "file://generated-artifacts/ArchiSign-release-audit-2026-12-15.html"
+type = "html"
+title = "ArchiSign release audit — 15 December 2026"
+description = "NO-GO: production findings, release test results, recovery checks and redacted webhook history."
+logical_id = "47278015-0fe7-446b-a5e4-8c67ac60ce86"
+content_hash = "sha256:998fec6db6611c18c40d9ee65e937b0fb1d5908e62101d433057dae5b3fd408c"
+size = 9757
+mtime_ms = 1797336701628
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:0da365aa-6297-48b4-a71c-fda38b129399/47278015-0fe7-446b-a5e4-8c67ac60ce86/1af86fc7-959c-43eb-8a21-5bb1ed04f830"
+storage_version_token = "1797336702243847"
+content_type = "text/html"
